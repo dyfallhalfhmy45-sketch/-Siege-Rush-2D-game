@@ -1,7 +1,7 @@
 :root{--bg:#0d0b1a;--panel:#1b1830;--edge:#000;--text:#f4f1ff;--dim:#a9a3c9;--gold:#ffcc29;--red:#ff3d5a;--blue:#2fa8ff;--green:#3ddc5a}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:var(--bg)}
-body{font-family:'Handjet',Tahoma,sans-serif;font-size:19px;font-weight:700;color:var(--text);user-select:none;-webkit-user-select:none}
+body{font-family:'Cairo','Geeza Pro','Segoe UI',Tahoma,'Noto Sans Arabic',sans-serif;font-size:16px;font-weight:700;line-height:1.5;font-synthesis:none;color:var(--text);user-select:none;-webkit-user-select:none}
 canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 canvas{image-rendering:pixelated}
 button,input,select{font:inherit;color:inherit}

@@ -93,6 +93,7 @@ function loop(now){
   else if(village&&$('scrMain').classList.contains('on'))drawVillage();
 }
 S=load();
+if(S&&/^ID-\d{4}-[A-Z]{3}$/.test(S.id)){S.id+='-'+secretHex(12);save()}   /* ترقية الهويات القديمة تلقائياً: لا يضيع التقدم */
 if(S){
   finishBuilds();finishLab();
   const attack=offlineAttack();
