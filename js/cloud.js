@@ -2,8 +2,8 @@
 /* قنطرة · الحفظ السحابي والمحفظة عبر Supabase (REST مباشرة بلا مكتبة).
    معطّل حتى تملأ URL و ANON. مفتاح anon عام بطبيعته؛ الأمان من RLS والدوال في supabase/schema.sql. */
 const CLOUD={
-  URL:'',   // مثال: https://abcdxyz.supabase.co
-  ANON:'',  // anon public key فقط. لا تضع service_role هنا أبداً
+  URL:'https://sworzhhwjfoouqvnvxad.supabase.co',   // مثال: https://abcdxyz.supabase.co
+  ANON:'sb_publishable_hV_YJnOxpm9uyPUMqZsXfw_Zg3HSPUQ',  // anon public key فقط. لا تضع service_role هنا أبداً
   tok:null,uid:null,W:{gems:0},ready:false,
   on(){return !!(this.URL&&this.ANON)},
   async _f(path,opt={}){
