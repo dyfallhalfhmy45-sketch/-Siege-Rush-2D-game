@@ -4,7 +4,7 @@ const MODE_NAMES={versus:'سباق تنافسي',coop:'سباق تعاوني',du
 /* =============== الاتصال المباشر (PeerJS / WebRTC) =============== */
 const Net={
   peer:null,conn:null,info:null,gen:0,timer:null,
-  me(){return{name:S.name,cc:S.cc,id:S.id,skin:S.skin,score:S.score}},
+  me(){return{name:S.name,cc:S.cc,id:pubId(S.id),skin:S.skin,score:S.score}},
   ready(){if(typeof Peer==='undefined'){toast('تعذر تحميل مكتبة الاتصال. تحقق من الإنترنت');return false}return true},
   close(){
     this.gen++;clearTimeout(this.timer);
@@ -55,7 +55,7 @@ const Net={
       else if(!race&&!arena&&!this.guarding){this.close();modal('<h2>غادر اللاعب الآخر</h2>',[['حسناً','green',closeModal]])}
     });
   },
-  cleanPeer(p){p=p||{};return{name:String(p.name||'صديق').slice(0,16),cc:country(p.cc)[0],id:/^ID-\d{4}-[A-Z]{3}$/.test(p.id)?p.id:'ID-0000-KSA',skin:SKINS[p.skin]?p.skin:'blue',score:Math.floor(num(p.score,0,1e7))}},
+  cleanPeer(p){p=p||{};return{name:String(p.name||'صديق').slice(0,16),cc:country(p.cc)[0],id:ID_RE.test(p.id)?p.id:'ID-0000-KSA',skin:SKINS[p.skin]?p.skin:'blue',score:Math.floor(num(p.score,0,1e7))}},
   remember(p){S.friends=[{name:p.name,cc:p.cc,id:p.id,score:p.score},...S.friends.filter(f=>f.id!==p.id)].slice(0,20);save()},
   begin(seed,mode,slot,extra){
     clearTimeout(this.timer);this.remember(this.info);

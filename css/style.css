@@ -120,3 +120,9 @@ footer{font-size:1rem;color:var(--dim);text-align:center}
 #mActions .btn{touch-action:none;min-height:44px}
 #village .overlay.tr{flex-wrap:wrap;justify-content:flex-end;max-width:100%}
 #village .overlay.tr .btn{min-width:0;min-height:0;padding:5px 9px;font-size:.8rem;white-space:nowrap}
+/* شاشات ضيقة (≤360px): نصغّر لوحة الحركة ونرفع عمود التكبير فوقها كي لا يتلامس － مع ▶ */
+@media (max-width:360px){
+  .pad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px);gap:4px}
+  #village .overlay.bl2{bottom:calc(112px + env(safe-area-inset-bottom));gap:4px}
+  #village .overlay.bl2 .btn{min-height:36px;padding:4px 8px;font-size:.78rem}
+}

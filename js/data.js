@@ -10,7 +10,10 @@ const pw=l=>1+(Math.max(1,l)-1)*.035;               // مضاعف القوة ح�
 const capOf=th=>Math.min(MAXLV,th+4);                // أقصى مستوى للمباني = مستوى القصر + 4
 const modeLv=l=>Math.max(1,Math.min(5,Math.round(1+Math.sqrt(Math.max(0,l-1))*.9))); // للأطوار القديمة
 const upCost=(c0,l)=>Math.round(c0*(.7+Math.pow(l,1.8)*.35));
-const upTime=(tm,l)=>Math.max(4,Math.round((6+Math.pow(l,1.4)*1.5)*tm));
+/* مدد بأسلوب Clash of Clans: L0≈12ث، L4≈6د، L9≈25د، L19≈1.8س، L49≈12س، L99≈2.2 يوم، سقف 7 أيام (× معامل المبنى tm) */
+const UP_MAX=7*86400;
+const upTime=(tm,l)=>Math.min(UP_MAX,Math.max(8,Math.round(12*Math.pow(l+1,2.1)*tm)));
+const labTime=(l,hero)=>Math.min(UP_MAX,Math.max(10,Math.round(8*Math.pow(l+1,2)*(hero?1.3:1))));
 const rateOf=l=>Math.round((1+Math.pow(l,1.35)*.5)*10)/10;  // إنتاج الدقيقة
 const mineCap=l=>Math.max(60,Math.round(rateOf(l)*40));
 const rushGems=sec=>Math.max(1,Math.ceil(Math.sqrt(Math.max(0,sec))/4));

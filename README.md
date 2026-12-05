@@ -1,4 +1,4 @@
-# سباق الجسور والمدافع 2D — النسخة 3 (Bridge & Siege Rush)
+# قنطرة · Qantara (سابقاً: سباق الجسور والمدافع 2D)
 
 لعبة متصفح بالعربية (RTL) بلا خادم ولا مفاتيح API. انشرها على GitHub Pages: ارفع كل الملفات ثم Settings ← Pages ← main / root.
 
@@ -38,3 +38,42 @@
 - الضيافة: شاي، قهوة، عصير (صب بالضغط المطوّل؛ تعبئة الكوب مرة = −2🪙)، كبسة، لحم مشوي وكيك (تقطيع مضبوط = +5🪙، وإلا "افا ما تعرف تقطع" −1🪙). لا تأكل قبل ضيفك. كل أكلة أو شربة +1🪙.
 - هجوم مشترك مع خويك: يظهر هو وجيشه، والغنائم تُقسَم نصفين مع مكافأة تعاون 30%.
 - أهداف الغارات: ~70% متوسطة القوة، ~15% ضعيفة، ~15% قوية جداً (مع غنائم أكبر).
+
+## PWA والحفظ السحابي (الإصدار 5.1)
+- `manifest.json` + `service-worker.js` + `icons/` جاهزة. عند رفع تحديث غيّر `VERSION` في service-worker.js.
+- الهوية الجديدة: `ID-1234-SAU-<12 خانة عشوائية>`؛ الجزء الأخير سر لا يُرسل للاعبين الآخرين. زر 📋 نسخ في بطاقة الهوية.
+- Supabase: (1) أنشئ مشروعاً وفعّل Anonymous sign-ins (2) شغّل supabase/schema.sql (3) ضع URL وanon في js/cloud.js (4) انشر الدالة payment-webhook وعيّن السر.
+- تحذير: التقدّم والذهب ما زالا محليين وقابلين للتعديل من Console حتى تنقل الجواهر المدفوعة إلى wallet الخادم.
+
+## الإصدار 5.2: الدفع والمحفظة والاسترجاع
+**الملفات:** `supabase/schema.sql` · `supabase/functions/_shared/providers.ts` · `create-checkout/index.ts` · `payment-webhook/index.ts` · `js/cloud.js`
+
+**قائمة التفعيل**
+1. ارفع المجلد كله إلى مستودع GitHub وفعّل Pages (Settings → Pages → main / root). اختبر أن الصفحة تعمل وأن «تثبيت التطبيق» يظهر.
+2. Supabase: مشروع جديد ← Authentication → Sign In / Providers ← فعّل **Allow anonymous sign-ins**.
+3. SQL Editor ← الصق `supabase/schema.sql` ← Run (مرة واحدة).
+4. الأسرار: `supabase secrets set PAY_PROVIDER=moyasar MOYASAR_SECRET_KEY=sk_test_... MOYASAR_WEBHOOK_SECRET=<سر طويل عشوائي> SITE_URL=https://USER.github.io/REPO ALLOWED_ORIGIN=https://USER.github.io`
+5. النشر: `supabase functions deploy create-checkout` و `supabase functions deploy payment-webhook --no-verify-jwt`.
+6. Moyasar Dashboard → Webhooks: الرابط `https://<ref>.supabase.co/functions/v1/payment-webhook` والحدث `payment_paid` ونفس السر. استخدم مفاتيح الاختبار أولاً.
+7. في js/cloud.js ضع `URL` و `ANON` (من Project Settings → API) ثم ارفع التحديث وغيّر VERSION في service-worker.js.
+8. اختبار: افتح اللعبة ← يظهر في Supabase مستخدم مجهول وصف في profiles ← المتجر → حزمة 50 جوهرة ← ادفع ببطاقة الاختبار ← ارجع للعبة: يظهر الرصيد المدفوع ← اشترِ عدسة بالجواهر ← تأكد أن wallets.gems نقص.
+9. الهوية: انسخ الهوية (📋) ← افتح اللعبة من متصفح آخر ← استيراد هوية ← الصق الكود ← يرجع التقدم والمحفظة.
+10. قبل التشغيل الحقيقي بدّل مفاتيح الاختبار بمفاتيح الإنتاج.
+
+## الإصدار 5.3
+- السباق: مكافأة أقل (فوز 4.5 بدل 9)، لا مكافأة لسباق أقل من 12ث أو لخاسر لم يتحرك، تناقص حتى 25% مع تكرار السباقات خلال ساعة، ومنع احتساب المكافأة مرتين.
+- أوقات البناء: L0≈12ث، L9≈25د، L49≈12س، L99≈2.2 يوم، سقف 7 أيام. تُحفظ بوقت الانتهاء وتكتمل أثناء غيابك.
+- المختبر: ترقية الجنود والقائد صارت بوقت (ترقية واحدة في المرة) مع تسريع بالجواهر.
+- تسريع البناء والمختبر والجلود تخصم من المحفظة السحابية عند تفعيلها.
+- Moyasar: التحقق من الفاتورة (مدفوعة وبنفس المبلغ) وقراءة order_id منها، ومتغير PAY_ENV=test|live يمنع خلط دفعات الاختبار بالإنتاج.
+
+## الإصدار 5.4: جاهزية الدفع
+- `legal.html` (الشروط/الاسترجاع/الخصوصية/التواصل): عدّل EMAIL_HERE وWHATSAPP_HERE، و`CONFIG.CONTACT` في core.js. أنشئ رابطاً مباشراً لها في موقعك.
+- نافذة الشراء تشترط تأشير الموافقة على الشروط وسياسة الاسترجاع قبل التحويل للدفع.
+- وقت اللعبة `NOW()` يُثبَّت على وقت الخادم (دالة server_time في schema.sql) ولا يرجع للخلف.
+- `.nojekyll` موجود لأجل ملفات .well-known (التحقق من نطاق Apple Pay إن طلبته البوابة).
+
+### الانتقال من الاختبار إلى الإنتاج
+1. اختبار: `PAY_ENV=test` + مفتاح sk_test_ + سر webhook. جرّب: دفعة ناجحة، دفعة مرفوضة، إغلاق الصفحة قبل العودة (يجب أن تصل المشتريات عند فتح اللعبة)، إعادة إرسال نفس الـ webhook (لا تتكرر المكافأة).
+2. افحص `select * from purchases; select * from orders;` وسجل الدالة (Logs) للتأكد من قراءة order_id.
+3. إنتاج: `supabase secrets set PAY_ENV=live MOYASAR_SECRET_KEY=sk_live_... MOYASAR_WEBHOOK_SECRET=<سر جديد>` وحدّث الـ Webhook في لوحة Moyasar بنفس السر، ثم اشترِ أرخص حزمة بنفسك واسترجعها.

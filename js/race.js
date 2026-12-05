@@ -455,10 +455,19 @@ function checkEnd(){
     else if(timeUp){const a=carPose(r.me).x,b=carPose(r.other).x;endRace(false,a>b?'انتهى الوقت (كنت متقدماً)':'انتهى الوقت')}
   }
 }
+/* مكافأة السباق: أصغر من السابق، وبلا مكافأة للسباقات الخاطفة، وتتناقص مع تكرار السباقات خلال ساعة (ضد التكرار/الفارمنج) */
+function raceFactor(r,win){
+  const now=Date.now();S.rlog=(S.rlog||[]).filter(t=>now-t<36e5).slice(-20);
+  if(r.time<12)return 0;                               // انتهاء فوري/غير منطقي
+  if(!win&&carPose(r.me).x<r.map.finish*.2)return 0;   // خاسر لم يتحرك: لا مكافأة (يمنع الجلوس حتى انتهاء الوقت)
+  return Math.max(.25,1-S.rlog.length*.15)*(r.online?.8:1);
+}
 function endRace(win,why){
-  const r=race;r.over=true;r.aim=null;r.draw=null;
+  const r=race;if(r.over)return;                      // يمنع احتساب المكافأة مرتين (رسالة الشبكة بعد النهاية المحلية)
+  r.over=true;r.aim=null;r.draw=null;
   if(r.pending)r.funny={score:r.pending.score,frames:r.frames.slice(-48)};
-  const res=award(win,win?9:3,win?30:-10);
+  const f=raceFactor(r,win);let res='لا مكافأة (سباق قصير أو بلا تقدم)';
+  if(f>0){S.rlog.push(Date.now());res=award(win,(win?4.5:1.2)*f,win?Math.round(30*f):-10)}
   Net.send({t:'end',win:r.coop?win:!win});
   Sfx.play(win?'win':'lose');if(win)burst('🎉',20);
   setTimeout(()=>{

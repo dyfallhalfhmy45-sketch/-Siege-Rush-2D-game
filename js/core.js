@@ -1,6 +1,11 @@
 'use strict';
 /* النواة: الإعدادات، الأدوات، الصوت، الحفظ والهوية، الموارد والمستويات، التصنيف وسجل الهجمات */
+/* ساعة اللعبة: وقت الخادم عند الاتصال (CLOCK_OFF) + عدم الرجوع للخلف أبداً (lastSeen). تحدّ من التلاعب بساعة الجهاز لكنها لا تلغيه دون اتصال */
+let CLOCK_OFF=0;
+function NOW(){const t=Date.now()+CLOCK_OFF;return(typeof S!=='undefined'&&S&&S.lastSeen>t)?S.lastSeen:t}
 const CONFIG={
+  /* بيانات التواصل والقبول لدى بوابة الدفع: عدّلها قبل الإطلاق */
+  CONTACT:{owner:'ضيف الله الفهمي',email:'',whatsapp:'',legalUrl:'legal.html'},
   // روابط دفع اختيارية لكل حزمة. عند تركها فارغة يعمل المتجر كمحاكاة بلا أي خصم.
   // موقع ثابت لا يستطيع التحقق من الدفع، لذلك لا تُضاف المشتريات تلقائياً عند استخدام رابط.
   PAY_LINKS:{g1:'',g2:'',gem1:'',gem2:'',sh2:'',sh8:'',starter:''},
@@ -36,6 +41,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const country=cc=>COUNTRIES.find(c=>c[0]===cc)||COUNTRIES[0];
 const flag=cc=>String.fromCodePoint(...[...country(cc)[0]].map(c=>127397+c.charCodeAt(0)));
 function mulberry(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const ID_RE=/^ID-\d{4}-[A-Z]{3}(-[0-9A-F]{12})?$/;
 const rand32=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const fmt=n=>{n=Math.floor(n);return n>=1e6?(n/1e6).toFixed(n>=1e7?0:1)+'M':n>=1e4?(n/1e3).toFixed(n>=1e5?0:1)+'K':String(n)};
 const fmtT=s=>{s=Math.max(0,Math.ceil(s));return s>=3600?`${Math.floor(s/3600)}س ${Math.floor(s%3600/60)}د`:s>=60?`${Math.floor(s/60)}د ${s%60}ث`:`${s}ث`};
@@ -112,7 +118,7 @@ function cleanCounts(o,keysOf,max){const r={};if(o&&typeof o==='object')for(cons
 function migrateV2(o){
   const b=o.buildings||{},lv=v=>Math.floor(num(v,1,5,1)),m=lv(b.mine),ba=lv(b.barracks),tw=lv(b.tower);
   const items=INIT_ITEMS().filter(i=>i.t!=='camp');
-  items.push({t:'camp',x:19,y:11,lv:Math.max(1,ba)},{t:'gmine',x:6,y:5,lv:m,col:Date.now()},{t:'barracks',x:13,y:15,lv:ba},{t:'cannon',x:10,y:8,lv:tw});
+  items.push({t:'camp',x:19,y:11,lv:Math.max(1,ba)},{t:'gmine',x:6,y:5,lv:m,col:NOW()},{t:'barracks',x:13,y:15,lv:ba},{t:'cannon',x:10,y:8,lv:tw});
   if(tw>2)items.push({t:'cannon',x:18,y:8,lv:tw});
   for(let x=8;x<22;x++){items.push({t:'wall',x,y:2,lv:1})}
   const hall=Math.max(1,Math.round((m+ba+tw+lv(b.wall))/4));
@@ -120,9 +126,9 @@ function migrateV2(o){
   return{...o,v:3,items,gold:(o.gold|0)+300,iron:200,tut:{step:99,done:true},migrated:true};
 }
 function sanitizeSave(o){
-  if(!o||typeof o!=='object'||typeof o.name!=='string'||!/^ID-\d{4}-[A-Z]{3}$/.test(o.id))return null;
+  if(!o||typeof o!=='object'||typeof o.name!=='string'||!ID_RE.test(o.id))return null;
   if(o.v===2||!Array.isArray(o.items))o=migrateV2(o);
-  const now=Date.now();
+  const now=NOW();
   let items=sanitizeItems(o.items,600);
   if(!items.some(i=>i.t==='hall'))items.push({t:'hall',x:13,y:10,lv:1});
   let nid=1;const used=new Set();
@@ -138,7 +144,7 @@ function sanitizeSave(o){
   return{v:3,name:o.name.slice(0,16)||'لاعب',cc:country(o.cc)[0],id:o.id,
     gold:Math.floor(num(o.gold,0,1e12)),iron:Math.floor(num(o.iron,0,1e12)),gems:Math.floor(num(o.gems,0,1e7)),
     xp:Math.floor(num(o.xp,0,1e10)),score:Math.floor(num(o.score,0,1e7)),wins:Math.floor(num(o.wins,0,1e7)),races:Math.floor(num(o.races,0,1e7)),
-    items,look:cleanLook(o.look),own,weapons:wps,wp:wps.includes(o.wp)?o.wp:'pistol',heroLv:Math.floor(num(o.heroLv,1,MAXLV,1)),
+    items,rlog:Array.isArray(o.rlog)?o.rlog.slice(-20).map(t=>num(t,0,Date.now()+1e4,0)):[],lab:(o.lab&&typeof o.lab==='object'&&(o.lab.k==='h'||TROOPS[o.lab.id]))?{k:o.lab.k==='h'?'h':'t',id:o.lab.k==='h'?'hero':o.lab.id,end:num(o.lab.end,0,Date.now()+864e5*8,0),total:num(o.lab.total,1,UP_MAX*1000,1000),to:Math.floor(num(o.lab.to,2,MAXLV,2))}:null,look:cleanLook(o.look),own,weapons:wps,wp:wps.includes(o.wp)?o.wp:'pistol',heroLv:Math.floor(num(o.heroLv,1,MAXLV,1)),
     army,troopLv,pilot:o.pilot==='hero'||TROOPS[o.pilot]?o.pilot:'hero',
     tut:{step:Math.floor(num(o.tut&&o.tut.step,0,99,0)),done:!!(o.tut&&o.tut.done)},exported:!!o.exported,
     mis:{day:Math.floor(num(mis.day,0,1e6,0)),prog:cleanCounts(mis.prog,['raid','win','build','train','mini','loot','star'],1e7),claimed:cleanCounts(mis.claimed,['0','1','2'],1)},
@@ -150,7 +156,7 @@ function sanitizeSave(o){
     shieldUntil:o.shieldUntil===undefined?now+18e5:num(o.shieldUntil,0,now+7*864e5),
     log:(Array.isArray(o.log)?o.log:[]).slice(0,15).filter(e=>e&&typeof e.name==='string').map(e=>({name:e.name.slice(0,20),cc:country(e.cc)[0],loot:Math.floor(num(e.loot,0,1e9)),stars:Math.floor(num(e.stars,0,3)),at:num(e.at,0,now,now),bot:!!e.bot,revenged:!!e.revenged,seed:Math.floor(num(e.seed,0,4294967295,1)),th:Math.floor(num(e.th,1,MAXLV,1))})),
     pals:(Array.isArray(o.pals)?o.pals:[]).slice(0,12).filter(p=>p&&typeof p.name==='string').map(p=>({id:String(p.id).slice(0,12),name:p.name.slice(0,16),look:cleanLook(p.look),lv:Math.floor(num(p.lv,1,MAXLV,1)),seed:Math.floor(num(p.seed,1,2147483000,1)),bond:Math.floor(num(p.bond,0,1e6,0))})),
-    friends:(Array.isArray(o.friends)?o.friends:[]).slice(0,20).filter(f=>f&&typeof f.name==='string').map(f=>({name:f.name.slice(0,16),cc:country(f.cc)[0],id:String(f.id).slice(0,14),score:Math.floor(num(f.score,0,1e7))}))};
+    friends:(Array.isArray(o.friends)?o.friends:[]).slice(0,20).filter(f=>f&&typeof f.name==='string').map(f=>({name:f.name.slice(0,16),cc:country(f.cc)[0],id:String(f.id).slice(0,24),score:Math.floor(num(f.score,0,1e7))}))};
 }
 function cleanInteriors(o,items){
   const out={};if(!o||typeof o!=='object')return out;
@@ -161,35 +167,63 @@ function cleanInteriors(o,items){
   }
   return out;
 }
-function save(){if(!S)return;S.lastSeen=Date.now();try{localStorage.setItem(CONFIG.SAVE_KEY,JSON.stringify(S))}catch(e){toast('تعذر الحفظ في هذا المتصفح. صدّر هويتك كملف.')}}
+function save(){if(!S)return;S.lastSeen=NOW();try{localStorage.setItem(CONFIG.SAVE_KEY,JSON.stringify(S))}catch(e){toast('تعذر الحفظ في هذا المتصفح. صدّر هويتك كملف.')}}
 function load(){
   try{const r=localStorage.getItem(CONFIG.SAVE_KEY);if(r)return sanitizeSave(JSON.parse(r))}catch(e){}
   try{const r=localStorage.getItem(CONFIG.OLD_KEY);if(r)return sanitizeSave(JSON.parse(r))}catch(e){}
   return null;
 }
 function checksum(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(16)}
-function createPlayer(name,cc){const n=1000+rand32()%9000;return newState(name,cc,`ID-${n}-${country(cc)[1]}`)}
+function secretHex(n){const a=crypto.getRandomValues(new Uint8Array(n/2));return[...a].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()}
+function createPlayer(name,cc){const n=1000+rand32()%9000;return newState(name,cc,`ID-${n}-${country(cc)[1]}-${secretHex(12)}`)}
+const pubId=id=>String(id).split('-').slice(0,3).join('-');
+function copyId(){const t=S.id;const ok=()=>toast('📋 تم نسخ الهوية');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,()=>fallbackCopy(t,ok));else fallbackCopy(t,ok)}
+function fallbackCopy(t,ok){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){toast('انسخها يدوياً: '+t)}a.remove()}
 function exportSave(){
   const data=JSON.stringify(S),blob=new Blob([JSON.stringify({game:'bsr2d',data,sum:checksum(data)})],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${S.id}.json`;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   S.exported=true;save();toast('تم تصدير ملف الهوية. احتفظ به في مكان آمن.');if(typeof topBar==='function')topBar();
 }
+function offerApply(o){
+  o.exported=true;
+  const apply=()=>{S=o;S.tut.done=true;save();closeModal();showMain('city');Sfx.play('win');toast('أهلاً بعودتك '+S.name);if(CLOUD.on()){CLOUD.ready=false;CLOUD.init()}};
+  if(S&&S.id!==o.id)modal(`<h2>استبدال الهوية الحالية؟</h2><p>ستحل هوية ${esc(o.name)} محل هويتك. صدّر الحالية أولاً إن أردت الاحتفاظ بها.</p>`,[['استبدال','red',apply],['إلغاء','',closeModal]]);
+  else apply();
+}
+/* يقبل: ملف/نص JSON، كود حفظ (base64)، أو كود هوية ID-... */
+function importText(raw){
+  raw=String(raw||'').trim();
+  if(!raw){toast('الصق الكود أولاً');return}
+  if(raw.length<64){
+    const id=raw.toUpperCase();
+    if(!ID_RE.test(id)){Sfx.play('error');toast('صيغة الهوية غير صحيحة. مثال: ID-1234-KSA-0123456789AB');return}
+    if(!/^ID-\d{4}-[A-Z]{3}-[0-9A-F]{12}$/.test(id)){Sfx.play('error');toast('هذه هوية قديمة بلا رمز سري: استرجعها من ملف الحفظ .json');return}
+    if(!CLOUD.on()){Sfx.play('error');modal('<h2>الحفظ السحابي غير مفعّل</h2><div style="width:100%">كود الهوية وحده لا يحمل بياناتك. استخدم ملف الحفظ .json أو «كود الحفظ» الطويل، أو فعّل Supabase.</div>',[['حسناً','',closeModal]]);return}
+    toast('⏳ جاري الاسترجاع…');
+    CLOUD.restore(id).then(o=>{if(o&&o.id===id)offerApply(o);else{Sfx.play('error');toast('لا توجد بيانات لهذه الهوية')}}).catch(e=>{Sfx.play('error');toast(/rate/.test(e.message)?'محاولات كثيرة، انتظر ساعة':'تعذر الاتصال بالخادم')});
+    return;
+  }
+  let w=null;
+  try{w=JSON.parse(raw)}catch(e){try{w=JSON.parse(decodeURIComponent(escape(atob(raw.replace(/\s+/g,'')))))}catch(e2){}}
+  try{
+    if(!w||w.game!=='bsr2d'||typeof w.data!=='string'||checksum(w.data)!==w.sum)throw 0;
+    const o=sanitizeSave(JSON.parse(w.data));if(!o)throw 0;offerApply(o);
+  }catch(e){Sfx.play('error');toast('الكود تالف أو ليس ملف هوية للعبة')}
+}
 function importSave(file){
   if(!file||file.size>400000){toast('ملف غير صالح');return}
-  const r=new FileReader();
-  r.onload=()=>{
-    try{
-      const w=JSON.parse(r.result);
-      if(w.game!=='bsr2d'||checksum(w.data)!==w.sum)throw 0;
-      const o=sanitizeSave(JSON.parse(w.data));if(!o)throw 0;
-      o.exported=true;
-      const apply=()=>{S=o;S.tut.done=true;save();closeModal();showMain('city');Sfx.play('win');toast('أهلاً بعودتك '+S.name)};
-      if(S&&S.id!==o.id)modal(`<h2>استبدال الهوية الحالية؟</h2><p>ستحل هوية ${esc(o.name)} محل هويتك. صدّر الحالية أولاً إن أردت الاحتفاظ بها.</p>`,[['استبدال','red',apply],['إلغاء','',closeModal]]);
-      else apply();
-    }catch(e){Sfx.play('error');toast('الملف تالف أو ليس ملف هوية للعبة')}
-  };
-  r.readAsText(file);
+  const r=new FileReader();r.onload=()=>importText(r.result);r.readAsText(file);
+}
+function importModal(){
+  modal(`<h2>استيراد هوية</h2><div style="width:100%;line-height:1.7">الصق <b>كود الهوية</b> (ID-…) لاسترجاعه من السحابة، أو <b>كود الحفظ</b> الطويل، أو اختر ملف .json</div>
+  <textarea id="impTxt" rows="4" dir="ltr" spellcheck="false" placeholder="ID-1234-KSA-0123456789AB" style="width:100%;font-family:monospace"></textarea>`,
+  [['✔ استرجاع','green',()=>importText($('impTxt').value)],['📁 اختيار ملف','blue',()=>{closeModal();$('file').click()}],['إلغاء','',closeModal]]);
+}
+function saveCode(){
+  const data=JSON.stringify(S),w=JSON.stringify({game:'bsr2d',data,sum:checksum(data)}),code=btoa(unescape(encodeURIComponent(w)));
+  const ok=()=>{S.exported=true;save();toast('📋 نُسخ كود الحفظ. الصقه في «استيراد هوية»')};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code).then(ok,()=>fallbackCopy(code,ok));else fallbackCopy(code,ok);
 }
 
 /* =============== الموارد والمستويات =============== */
@@ -220,7 +254,7 @@ const MIS_POOL=[
   {k:'build',n:2,t:'ابنِ أو طوّر مبنيين',r:{gold:350}},{k:'train',n:10,t:'درّب 10 جنود',r:{iron:200,gold:150}},
   {k:'mini',n:2,t:'العب طورين مصغرين',r:{gold:450,gems:1}},{k:'loot',n:2000,t:'انهب 2000 ذهب',r:{gold:600}}
 ];
-function todayNum(){return Math.floor(Date.now()/864e5)}
+function todayNum(){return Math.floor(NOW()/864e5)}
 function missions(){
   if(S.mis.day!==todayNum()){S.mis={day:todayNum(),prog:{},claimed:{}}}
   const r=mulberry(S.mis.day*7919+S.id.length);const pool=MIS_POOL.slice(),out=[];
@@ -260,12 +294,12 @@ function burst(icon,count=14){
 }
 function rankName(score){return score>=3000?'أسطورة الحصار':score>=1500?'قائد الغارات':score>=800?'فارس القرى':score>=400?'مهندس محترف':score>=150?'بنّاء ماهر':'متدرب'}
 function idCardHtml(){
-  return`<div class="idcard"><div class="line"><b>بطاقة لاعب · مملكة الجسور</b><span>🌉</span></div>
+  return`<div class="idcard"><div class="line"><b>بطاقة لاعب · قنطرة</b><span>🌉</span></div>
   <div class="line" style="margin:8px 0"><div><div style="font-size:1.6rem">${esc(S.name)}</div><div>${country(S.cc)[2]}</div><div>الرتبة: ${rankName(S.score)} · المستوى ${plvl()}</div></div><div class="flag">${flag(S.cc)}</div></div>
-  <div class="line"><span class="code">#${S.id}</span><small>بطاقة خيالية داخل لعبة</small></div></div>`;
+  <div class="line"><span class="code">#${S.id}</span><button class="btn" data-act="copyid" style="min-height:0;padding:2px 8px">📋 نسخ</button><small>بطاقة خيالية داخل لعبة</small></div></div>`;
 }
 function shieldText(){
-  const ms=S.shieldUntil-Date.now();if(ms<=0)return'⚠️ بلا درع';
+  const ms=S.shieldUntil-NOW();if(ms<=0)return'⚠️ بلا درع';
   const m=Math.ceil(ms/6e4);return`🛡️ ${m>=60?Math.floor(m/60)+' س ':''}${m%60} د`;
 }
 
@@ -274,13 +308,13 @@ const BOTS=[['صقر نجد','SA',2650],['المهندسة نور','EG',1820],['
 
 /* =============== سجل الهجمات والدرع =============== */
 function addAttack(entry){
-  S.log.unshift({at:Date.now(),revenged:false,...entry});S.log=S.log.slice(0,15);
+  S.log.unshift({at:NOW(),revenged:false,...entry});S.log=S.log.slice(0,15);
   S.gold=Math.max(0,S.gold-entry.loot);
-  S.shieldUntil=Math.max(S.shieldUntil,Date.now()+18e5);save();
+  S.shieldUntil=Math.max(S.shieldUntil,NOW()+18e5);save();
 }
 /* هجوم آلي يُحاكى عند العودة بعد غياب 20 دقيقة على الأقل وبدون درع */
 function offlineAttack(){
-  const now=Date.now();
+  const now=NOW();
   if(!S.tut.done||now-S.lastSeen<12e5||now<S.shieldUntil){save();return null}
   const i=rand32()%BOTS.length,[name,cc]=BOTS[i];
   const defs=S.items.filter(it=>IT[it.t]&&IT[it.t].k==='def'&&it.lv>0).length;

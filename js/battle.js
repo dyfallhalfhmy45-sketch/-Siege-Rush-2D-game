@@ -103,7 +103,7 @@ function startRaid(target,opt={}){
   }
   const pilot=makeFighter(pilotType,WM.W/2,WM.H-1.6,{pilot:true});
   world.ents.push(pilot);
-  if(S.shieldUntil>Date.now()&&!practice&&!opt.tutorial){S.shieldUntil=0;toast('أُلغي درعك لأنك بدأت غارة')}
+  if(S.shieldUntil>NOW()&&!practice&&!opt.tutorial){S.shieldUntil=0;toast('أُلغي درعك لأنك بدأت غارة')}
   if(opt.revenge!==undefined&&S.log[opt.revenge]){S.log[opt.revenge].revenged=true}
   const sel=Object.keys(cards)[0]||null;
   save();

@@ -12,7 +12,7 @@ function upCostOf(it){
   return{gold:g,iron:(['def','core','army'].includes(k)&&l>=5)?Math.round(g*.25):0};
 }
 const upSecs=it=>upTime(IT[it.t].tm||1,it.lv);
-const mineReady=it=>{const l=Math.max(1,it.lv);return Math.min(mineCap(l),Math.floor(rateOf(l)*(it.t==='imine'?.6:1)*(Date.now()-(it.col||Date.now()))/6e4))};
+const mineReady=it=>{const l=Math.max(1,it.lv);return Math.min(mineCap(l),Math.floor(rateOf(l)*(it.t==='imine'?.6:1)*(NOW()-(it.col||NOW()))/6e4))};
 function tileFree(x,y,w,h,ign){
   if(x<0||y<0||x+w>WM.IW||y+h>WM.IH)return false;
   for(const o of S.items){
@@ -74,11 +74,11 @@ function startUp(it){
   if(busy()>=builders()){toast('كل البنّائين مشغولون. ابنِ كوخاً أو انتظر');Sfx.play('error');return false}
   const c=upCostOf(it);if(!spend(c))return false;
   if(d.res)collectItem(it,true);
-  it.up={end:Date.now()+upSecs(it)*1000,total:upSecs(it)*1000,to:cur+1};
+  it.up={end:NOW()+upSecs(it)*1000,total:upSecs(it)*1000,to:cur+1};
   track('build');Sfx.play('build');save();villageRefresh();return true;
 }
 function finishBuilds(){
-  const now=Date.now();let any=false;
+  const now=NOW();let any=false;
   for(const it of S.items)if(it.up&&now>=it.up.end){
     const first=it.lv===0;it.lv=it.up.to;it.up=null;any=true;
     if(IT[it.t].res)it.col=now;
@@ -99,7 +99,7 @@ function placeNew(t){
   const instant=['hut','wall','trap','deco','obst'].includes(d.k);
   if(!instant&&busy()>=builders()){S.gold+=c.gold||0;toast('كل البنّائين مشغولون');Sfx.play('error');return}
   const it={t,x:spot[0],y:spot[1],lv:instant?1:0,id:nextId()};
-  if(!instant){const tot=upTime(d.tm||1,0);it.up={end:Date.now()+tot*1000,total:tot*1000,to:1}}
+  if(!instant){const tot=upTime(d.tm||1,0);it.up={end:NOW()+tot*1000,total:tot*1000,to:1}}
   S.items.push(it);track('build');Sfx.play('build');save();
   if(village){village.edit=true;village.sel=it;rebuildVillage();showInfo(it);syncVillageUi()}
   closeModal();topBar();
@@ -116,14 +116,13 @@ function removeItem(it){
 function collectItem(it,silent){
   const g=mineReady(it);if(g<1){if(!silent){toast('لم يُنتج شيئاً بعد');Sfx.play('error')}return 0}
   if(IT[it.t].res==='iron')S.iron+=g;else S.gold+=g;
-  it.col=Date.now();if(!silent){Sfx.play('coin');burst(IT[it.t].res==='iron'?'⛏️':'🪙',8);if(village){const b=village.bw.blockOf.get(it);if(b)floatText(village.world,b.x+b.w/2,b.y,'+'+g)}save();topBar();if(typeof tutAdvance==='function')tutAdvance('collect')}
+  it.col=NOW();if(!silent){Sfx.play('coin');burst(IT[it.t].res==='iron'?'⛏️':'🪙',8);if(village){const b=village.bw.blockOf.get(it);if(b)floatText(village.world,b.x+b.w/2,b.y,'+'+g)}save();topBar();if(typeof tutAdvance==='function')tutAdvance('collect')}
   return g;
 }
 function collectAll(){let n=0;for(const it of S.items)if(IT[it.t].res)n+=collectItem(it,true);if(n){Sfx.play('coin');burst('🪙',10);save();topBar();toast('جُمع '+n)}else toast('لا شيء للجمع')}
 function rushItem(it){
-  if(!it.up)return;const g=rushGems((it.up.end-Date.now())/1000);
-  if(S.gems<g){toast('تحتاج '+g+' 💎');Sfx.play('error');return}
-  S.gems-=g;it.up.end=0;Sfx.play('gem');burst('💎',8);finishBuilds();topBar();
+  if(!it.up)return;const g=rushGems((it.up.end-NOW())/1000);
+  payWithGems(g,'rush:'+it.t,()=>{if(!it.up)return;it.up.end=0;Sfx.play('gem');burst('💎',8);finishBuilds();topBar();showInfo(it)});
 }
 function upWalls(){
   const ws=S.items.filter(i=>i.t==='wall');if(!ws.length)return;
@@ -157,7 +156,7 @@ function showInfo(it){
   let h=`<b>${d.n}</b> <span class="chip">${l?'مستوى '+l:'قيد البناء'} · ${TIER_NAME[tierOf(Math.max(1,l))]}</span><div class="sub">${statText(it)}</div>`;
   const btn=[];
   if(it.up){
-    const rem=Math.max(0,(it.up.end-Date.now())/1000);
+    const rem=Math.max(0,(it.up.end-NOW())/1000);
     h+=`<div class="sub">⏳ ${fmtT(rem)}</div><div class="bar"><i style="width:${100-rem*1000/it.up.total*100}%"></i></div>`;
     btn.push(`<button class="btn blue" data-act="rush" data-id="${it.id}">⚡ تسريع 💎${rushGems(rem)}</button>`);
   }else{
@@ -193,9 +192,10 @@ function openBuildMenu(){
 /* ---------- الحلقة ---------- */
 function tickCity(){
   if(!S)return;
-  finishBuilds();
+  finishBuilds();finishLab();
   $('vShield').textContent=shieldText()+` · 🔨 ${builders()-busy()}/${builders()}`;
   if(village&&village.sel&&village.sel.up)showInfo(village.sel);
+  if(S.lab&&$('labRem')){const L=S.lab,rem=(L.end-NOW())/1000;$('labRem').textContent='⏳ '+fmtT(rem);$('labBar').style.width=Math.min(100,100-rem*1000/L.total*100)+'%'}
   topBar();
 }
 function updateVillage(dt){
@@ -221,7 +221,7 @@ function drawVillage(){
   if(v.fp){drawFP(x,v.world,v.hero,c.width,c.height,VTHEME);return}
   v.cam=villageCam(c);
   drawTop(x,v.world,v.cam,c.width,c.height,VTHEME,{owner:true,grid:v.edit});
-  const now=Date.now();
+  const now=NOW();
   x.textAlign='center';x.font='bold 9px Handjet,Tahoma';
   if(v.edit){x.strokeStyle='#ffcc2999';x.lineWidth=1;x.strokeRect(M_*TS,M_*TS,WM.IW*TS,WM.IH*TS)}
   for(const it of S.items){

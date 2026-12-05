@@ -41,6 +41,7 @@ function viewPlay(){
 
 /* =============== الجيش والبطل =============== */
 function viewArmy(){
+  const labHtml=labBanner();
   const bl=Math.max(1,blv('barracks')),used=armyUsed(),cap=capacity(),hc=heroUp(S.heroLv),hcap=S.heroLv>=Math.min(MAXLV,capOf(hallLv()));
   const hero=`<div class="row" style="align-items:center">${imgOf(heroSprites(S.look,S.heroLv)[0],4)}<div style="text-align:right"><b>${esc(S.name)}</b> — مستوى ${S.heroLv} (${TIER_NAME[tierOf(S.heroLv)]})<br>❤️ ${Math.round(HERO.hp*pw(S.heroLv))} · ضرر ×${pw(S.heroLv).toFixed(2)}<br>السلاح: ${WP[S.wp].ic} ${WP[S.wp].n}</div></div>
   <div class="row"><button class="btn green" data-act="heroup" ${hcap?'disabled':''}>${hcap?'ارفع القصر':'طوّر '+costHtml(hc)}</button><button class="btn blue" data-act="look">👕 المظهر</button></div>
@@ -53,6 +54,7 @@ function viewArmy(){
     <button class="btn gold" data-act="tup" data-t="${t}" ${capd?'disabled':''}>${capd?(lv>=troopMax(t)?'أقصى مستوى':'ارفع الثكنة'):'طوّر '+costHtml(uc)}</button>`:`<small>🔒 ثكنة مستوى ${T.un}</small>`}</div>`;
   }).join('');
   return`<h2>🪖 الجيش</h2>
+  ${labHtml}
   ${sec('البطل',hero)}
   <div class="panel wide"><h2>المعسكرات</h2><div class="bar big"><i style="width:${cap?Math.min(100,used/cap*100):0}%"></i><span class="ltr">${used} / ${cap}</span></div>${cap?'':'<p class="sub">ابنِ معسكراً لتتسع للجنود</p>'}<small class="sub">ثكنتك مستوى ${bl}: تحدد أقصى مستوى للجنود وأنواعهم</small></div>
   <div class="grid">${troops}</div>`;
@@ -66,14 +68,33 @@ function trainTroop(t,n){
   }
   if(done){Sfx.play('build');track('train',done);save();if(typeof tutAdvance==='function')tutAdvance('train');showMain('army')}
 }
+/* المختبر: ترقية واحدة في وقت واحد، تُحفظ بوقت الانتهاء وتكمل حتى لو أغلقت الصفحة */
+function startLab(k,id){
+  if(S.lab){toast('المختبر مشغول بترقية أخرى');Sfx.play('error');return false}
+  const lv=k==='h'?S.heroLv:S.troopLv[id],tot=labTime(lv,k==='h');
+  S.lab={k,id,end:NOW()+tot*1000,total:tot*1000,to:lv+1};save();Sfx.play('build');toast('بدأ التطوير: '+fmtT(tot));showMain('army');return true;
+}
+function finishLab(){
+  const L=S&&S.lab;if(!L||NOW()<L.end)return false;
+  if(L.k==='h')S.heroLv=Math.max(S.heroLv,L.to);else S.troopLv[L.id]=Math.max(S.troopLv[L.id]||1,L.to);
+  addXp(6+L.to);S.lab=null;save();Sfx.play('levelup');toast('✅ اكتمل التطوير');burst('⭐',10);if(tab==='army')showMain('army');return true;
+}
+function rushLab(){
+  const L=S.lab;if(!L)return;const g=rushGems((L.end-NOW())/1000);
+  payWithGems(g,'rushlab',()=>{if(S.lab){S.lab.end=0;finishLab()}});
+}
+const labBanner=()=>{const L=S.lab;if(!L)return'';const rem=(L.end-NOW())/1000,nm=L.k==='h'?'القائد':TROOPS[L.id].n;
+  return`<div class="panel wide" id="labBox"><b>🔬 يُطوَّر الآن: ${esc(nm)} ← م${L.to}</b><div class="sub" id="labRem">⏳ ${fmtT(rem)}</div><div class="bar"><i id="labBar" style="width:${Math.min(100,100-rem*1000/L.total*100)}%"></i></div><button class="btn blue" data-act="rushlab">⚡ تسريع 💎${rushGems(rem)}</button></div>`};
 function upTroop(t){
   const lv=S.troopLv[t];if(lv>=troopMax(t)){toast('وصل أقصى مستوى لهذا الجندي');return}
   if(lv>=Math.max(1,blv('barracks'))){toast('ارفع مستوى الثكنة');return}
-  if(!spend(troopUp(t,lv)))return;S.troopLv[t]++;addXp(6+lv);Sfx.play('gem');burst('⭐',8);save();showMain('army');
+  if(S.lab){toast('المختبر مشغول بترقية أخرى');Sfx.play('error');return}
+  if(!spend(troopUp(t,lv)))return;startLab('t',t);
 }
 function upHero(){
   if(S.heroLv>=Math.min(MAXLV,capOf(hallLv()))){toast('ارفع مستوى القصر');return}
-  if(!spend(heroUp(S.heroLv)))return;S.heroLv++;addXp(8+S.heroLv);Sfx.play('gem');burst('⭐',10);save();showMain('army');
+  if(S.lab){toast('المختبر مشغول بترقية أخرى');Sfx.play('error');return}
+  if(!spend(heroUp(S.heroLv)))return;startLab('h','hero');
 }
 
 /* =============== تخصيص الشخصية =============== */
@@ -108,7 +129,7 @@ const GEM_DEALS=[
 function viewShop(){
   const tabs=[['gold','💳 شحن'],['gems','💎 بالجواهر'],['clothes','👕 ملابس'],['weapons','🗡️ أسلحة'],['chests','🎁 صناديق'],['cars','🏎️ عربات']];
   let body='';
-  if(shopTab==='gold')body=`<p class="sub">وضع تجريبي: لا يُخصم أي مال حقيقي. صاحب الموقع يضيف روابط الدفع في CONFIG.PAY_LINKS.</p><div class="grid">${PACKS.map(([k,n,p,i])=>`<div class="panel card"><div style="font-size:2.4rem">${i}</div><b>${n}</b><small>${costHtml(PACKS.find(x=>x[0]===k)[4])||'🛡️ '+PACKS.find(x=>x[0]===k)[4].shield+' س'}</small><button class="btn gold" data-act="buy" data-k="${k}">${p} ريال</button></div>`).join('')}</div>`;
+  if(shopTab==='gold')body=`${CLOUD.on()?`<p class="sub">💳 دفع حقيقي عبر بوابة آمنة. السعر والمكافأة يحددهما الخادم. 💎 رصيدك المدفوع: <b>${CLOUD.W.gems}</b></p><p class="sub">الأسعار بالريال السعودي · عناصر رقمية غير قابلة للاسترجاع النقدي بعد التسليم · <a href="#" data-act="legal" data-k="terms">الشروط</a> · <a href="#" data-act="legal" data-k="refund">الاسترجاع</a> · <a href="#" data-act="legal" data-k="contact">تواصل</a></p>`:'<p class="sub">وضع تجريبي: لا يُخصم أي مال حقيقي (الحفظ السحابي غير مفعّل).</p>'}<div class="grid">${PACKS.map(([k,n,p,i])=>`<div class="panel card"><div style="font-size:2.4rem">${i}</div><b>${n}</b><small>${costHtml(PACKS.find(x=>x[0]===k)[4])||'🛡️ '+PACKS.find(x=>x[0]===k)[4].shield+' س'}</small><button class="btn gold" data-act="buy" data-k="${k}">${p} ريال</button></div>`).join('')}</div>`;
   else if(shopTab==='gems')body=`<div class="grid">${GEM_DEALS.map(([k,n,i,g])=>`<div class="panel card"><div style="font-size:2.2rem">${i}</div><b>${n}</b><button class="btn blue" data-act="deal" data-k="${k}">💎 ${g}</button></div>`).join('')}</div>`;
   else if(shopTab==='clothes')body=`<p class="sub">ملابس القائد تُشترى بالذهب أو الجواهر من شاشة المظهر.</p><div class="row"><button class="btn big blue" data-act="look">👕 افتح خزانة الملابس</button></div><div class="row">${['hat','cape','top'].flatMap(c=>COSM[c].filter(r=>(r[2]||r[3])&&!owns(c,r[0])).slice(0,4).map(r=>`<span class="chip">${r[1]} ${r[2]?'🪙'+fmt(r[2]):'💎'+r[3]}</span>`)).join('')}</div>`;
   else if(shopTab==='weapons')body=`<div class="grid">${Object.entries(WP_PRICE).map(([w,[g,gm]])=>{const own=S.weapons.includes(w);return`<div class="panel card"><div style="font-size:2.2rem">${WP[w].ic}</div><b>${WP[w].n}</b><small>${WP[w].a?'خاصة: '+WP[w].a.n:''}</small>${own?'<span class="chip">مملوك</span>':`<button class="btn gold" data-act="buywp" data-w="${w}">${costHtml({gold:g,gems:gm})}</button>`}</div>`}).join('')}</div>`;
@@ -118,22 +139,32 @@ function viewShop(){
 }
 function applyReward(g){
   S.gold+=g.gold||0;S.iron+=g.iron||0;S.gems+=g.gems||0;S.lens+=g.lens||0;
-  if(g.shield)S.shieldUntil=Math.min(Date.now()+7*864e5,Math.max(Date.now(),S.shieldUntil)+g.shield*36e5);
+  if(g.shield)S.shieldUntil=Math.min(NOW()+7*864e5,Math.max(NOW(),S.shieldUntil)+g.shield*36e5);
 }
 function buy(k){
-  const pack=PACKS.find(p=>p[0]===k),link=CONFIG.PAY_LINKS[k];
-  if(link){if(/^https:\/\//.test(link))window.open(link,'_blank','noopener');else toast('رابط الدفع يجب أن يبدأ بـ https');return}
+  const pack=PACKS.find(p=>p[0]===k);
+  if(CLOUD.on()){
+    modal(`<div style="font-size:3rem">${pack[3]}</div><h2>${pack[1]} — ${pack[2]} ر.س</h2><div style="width:100%;line-height:1.7">عنصر رقمي داخل اللعبة يُسلَّم فور تأكيد الدفع، <b>وغير قابل للاسترجاع النقدي</b> بعد التسليم (التفاصيل في سياسة الاسترجاع). الدفع عبر بوابة مرخّصة، ولا نخزّن بيانات بطاقتك.</div>
+    <label style="width:100%;display:flex;gap:8px;align-items:center;justify-content:flex-start"><input type="checkbox" id="payOk"> أوافق على <a href="legal.html#terms" target="_blank" rel="noopener">الشروط</a> و<a href="legal.html#refund" target="_blank" rel="noopener">سياسة الاسترجاع</a></label>`,
+    [['💳 ادفع الآن','green',()=>{if(!$('payOk').checked){toast('وافق على الشروط وسياسة الاسترجاع أولاً');Sfx.play('error');return}closeModal();toast('جاري إنشاء الطلب…');CLOUD.checkout(k).catch(()=>toast('تعذر بدء الدفع. حاول لاحقاً'))}],['إلغاء','',closeModal]]);return}
   modal(`<div style="font-size:3rem">${pack[3]}</div><h2>${pack[1]} مقابل ${pack[2]} ريال</h2><p>شراء تجريبي (محاكاة): لن يُطلب منك أي بيانات دفع ولن يُخصم أي مال.</p>`,
   [['تأكيد','green',()=>{applyReward(pack[4]);save();closeModal();Sfx.play('gem');burst(pack[3]);showMain('shop')}],['إلغاء','',closeModal]]);
 }
 function dealBuy(k){
-  const d=GEM_DEALS.find(x=>x[0]===k);if(!spend({gems:d[3]}))return;
-  applyReward(d[4]);save();Sfx.play('gem');showMain('shop');toast('تم الشراء: '+d[1]);
+  const d=GEM_DEALS.find(x=>x[0]===k);
+  payWithGems(d[3],'deal:'+k,()=>{applyReward(d[4]);save();Sfx.play('gem');showMain('shop');toast('تم الشراء: '+d[1])});
 }
-function buyWeapon(w){const[g,gm]=WP_PRICE[w];if(S.weapons.includes(w))return;if(!spend({gold:g,gems:gm}))return;S.weapons.push(w);S.wp=w;save();Sfx.play('coin');burst(WP[w].ic,8);showMain('shop')}
-function buyChest(k){const c=CHESTS[k];if(!spend({gold:c.gold,gems:c.gem}))return;S.chests.push(k);S.chests=S.chests.slice(-30);save();Sfx.play('chest');showMain('shop');toast('أضيف إلى صناديقك (المزيد)')}
+function buyWeapon(w){const[g,gm]=WP_PRICE[w];if(S.weapons.includes(w))return;if(S.gold<g){toast('الذهب لا يكفي');Sfx.play('error');return}
+  const grant=()=>{S.weapons.push(w);S.wp=w;save();Sfx.play('coin');burst(WP[w].ic,8);showMain('shop')};
+  if(!gm){S.gold-=g;grant();return}
+  if(S.gems>=gm||!CLOUD.on()||CLOUD.W.gems<gm){if(!spend({gold:g,gems:gm}))return;grant()}
+  else{CLOUD.spendGems(gm,'wp:'+w).then(left=>{CLOUD.W.gems=left;S.gold-=g;grant()}).catch(()=>toast('تعذر الخصم من المحفظة'))}}
+function buyChest(k){const c=CHESTS[k];if(S.gold<c.gold){toast('الذهب لا يكفي');Sfx.play('error');return}
+  const grant=()=>{S.gold-=c.gold;S.chests.push(k);S.chests=S.chests.slice(-30);save();Sfx.play('chest');showMain('shop');toast('أضيف إلى صناديقك (المزيد)')};
+  if(!c.gem){grant();return}
+  payWithGems(c.gem,'chest:'+k,grant)}
 function chooseSkin(k){
-  if(!S.skins.includes(k)){if(S.gems<SKINS[k].gem){toast('الجواهر لا تكفي');Sfx.play('error');return}S.gems-=SKINS[k].gem;S.skins.push(k);Sfx.play('gem');burst('✨')}
+  if(!S.skins.includes(k)){payWithGems(SKINS[k].gem,'skin:'+k,()=>{S.skins.push(k);S.skin=k;Sfx.play('gem');burst('✨');save();render()});return}
   S.skin=k;save();render();
 }
 
@@ -158,7 +189,7 @@ function claimMission(i){
 }
 function claimDaily(){
   const today=todayNum();if(Math.floor(S.daily/864e5)>=today)return;
-  S.streak=Math.floor(S.daily/864e5)===today-1?Math.min(30,S.streak+1):1;S.daily=Date.now();
+  S.streak=Math.floor(S.daily/864e5)===today-1?Math.min(30,S.streak+1):1;S.daily=NOW();
   const g={gold:300+S.streak*150+plvl()*30,gems:S.streak%7===0?3:0,iron:100+S.streak*40};
   applyReward(g);if(S.streak%5===0){S.chests.push('silver')}save();Sfx.play('chest');burst('🎁',12);showMain('more');toast('هدية اليوم: '+costHtml(g).replace(/<[^>]*>/g,''));
 }
@@ -172,22 +203,32 @@ function viewMore(){
   }else if(moreTab==='chests'){
     body=S.chests.length?`<div class="grid">${S.chests.map((k,i)=>`<div class="panel card"><div style="font-size:2.4rem">${CHESTS[k].ic}</div><b>${CHESTS[k].n}</b><button class="btn gold" data-act="openchest" data-i="${i}">افتح</button></div>`).join('')}</div>`:'<p class="sub">لا صناديق. اربح الغارات والنجوم الثلاث أو اشترِ من المتجر.</p>';
   }else if(moreTab==='board'){
-    let rows=[...BOTS.map(([name,cc,score],i)=>({name,cc,score,id:`ID-${1100+i*731}-${country(cc)[1]}`,bot:true})),...S.friends,{name:S.name,cc:S.cc,id:S.id,score:S.score,me:true}];
+    let rows=[...BOTS.map(([name,cc,score],i)=>({name,cc,score,id:`ID-${1100+i*731}-${country(cc)[1]}`,bot:true})),...S.friends,{name:S.name,cc:S.cc,id:pubId(S.id),score:S.score,me:true}];
     if(boardLocal)rows=rows.filter(r=>r.cc===S.cc);rows.sort((a,b)=>b.score-a.score);
     body=`<div class="row"><button class="btn ${boardLocal?'':'sel'}" data-act="global">العالمي</button><button class="btn ${boardLocal?'sel':''}" data-act="local">المحلي ${flag(S.cc)}</button></div>
     <div class="panel wide"><table><tr><th>#</th><th>اللاعب</th><th>الدولة</th><th>الهوية</th><th>الكؤوس</th></tr>${rows.map((r,i)=>`<tr class="${r.me?'me':''}"><td>${i+1}</td><td>${r.bot?'🤖 ':''}${esc(r.name)}</td><td>${flag(r.cc)}</td><td class="ltr">${esc(r.id)}</td><td>${r.score}</td></tr>`).join('')}</table></div>
     <p class="sub">🤖 منافسون آليون. لا يوجد خادم مركزي، لذا تظهر هنا أنت ومن لعبت معهم أونلاين فقط من اللاعبين الحقيقيين.</p>`;
   }else body=`${idCardHtml()}<div class="panel wide card"><p>${S.exported?'✅ صدّرت ملف هويتك. حدّثه من حين لآخر.':'⚠️ <b>لم تصدّر هويتك بعد!</b> كل تقدمك محفوظ في هذا المتصفح فقط. إن مسحته أو غيّرت الجهاز ضاع كل شيء.'}</p>
-  <div class="row"><button class="btn green big" data-act="export">تصدير بطاقة الهوية (ملف حفظ)</button><button class="btn blue" data-act="import">استيراد هوية</button><button class="btn" data-act="log">📜 سجل الهجمات</button><button class="btn red" data-act="reset">هوية جديدة</button></div>
+  <div class="row"><button class="btn green big" data-act="export">تصدير بطاقة الهوية (ملف حفظ)</button><button class="btn blue" data-act="import">استيراد هوية</button><button class="btn" data-act="savecode">📋 نسخ كود الحفظ</button><button class="btn" data-act="legal" data-k="terms">📜 الشروط والاسترجاع</button><button class="btn" data-act="legal" data-k="contact">✉️ تواصل</button><button class="btn" data-act="log">📜 سجل الهجمات</button><button class="btn red" data-act="reset">هوية جديدة</button></div>
   <small class="sub">المعارك: ${S.races} · الانتصارات: ${S.wins}</small></div><footer>تطوير: ضيف الله الفهمي</footer>`;
   return`<div class="row tabs">${tabs.map(([k,n])=>`<button class="btn ${moreTab===k?'sel':''}" data-act="moretab" data-k="${k}">${n}${k==='chests'&&S.chests.length?' ('+S.chests.length+')':''}</button>`).join('')}</div>${body}`;
 }
 function showLog(){
-  const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<60?`قبل ${m} د`:m<1440?`قبل ${Math.floor(m/60)} س`:`قبل ${Math.floor(m/1440)} يوم`};
+  const ago=t=>{const m=Math.floor((NOW()-t)/6e4);return m<60?`قبل ${m} د`:m<1440?`قبل ${Math.floor(m/60)} س`:`قبل ${Math.floor(m/1440)} يوم`};
   modal(`<h2>سجل الهجمات على قريتك</h2><p class="sub">${shieldText()} · 🤖 تعني هجوماً آلياً</p>${S.log.length?S.log.map((e,i)=>`<div class="log"><span>${e.bot?'🤖':'👤'} ${esc(e.name)} ${flag(e.cc)}<br><small>${ago(e.at)} · ${'⭐'.repeat(e.stars)||'صُدّ'} · نهب ${fmt(e.loot)}</small></span>${e.revenged?'<small>✔ انتقمت</small>':`<button class="btn red" data-act="revenge" data-i="${i}">انتقام</button>`}</div>`).join(''):'<p>لا هجمات بعد.</p>'}`,[['إغلاق','',closeModal]]);
 }
 function revenge(i){
   const e=S.log[i];if(!e)return;closeModal();
   const T=clamp(e.th||hallLv(),1,MAXLV),rnd=mulberry(e.seed||1),t=genVillage(e.seed||1,T,archFor(T,rnd));
   t.name=e.name;t.cc=e.cc;scout={target:t,lens:false,revenge:i};showScout();
+}
+
+/* نافذة مختصرة للشروط والاسترجاع والتواصل (النص الكامل في legal.html) */
+function showLegal(k){
+  const C=CONFIG.CONTACT,url=esc(C.legalUrl),
+  T={terms:['📜 الشروط والأحكام','اللعبة ترفيهية، والمشتريات عناصر رقمية داخلها (جواهر، ذهب، دروع…) لا قيمة نقدية لها ولا تُحوَّل أو تُباع خارج اللعبة. نحتفظ بحق إيقاف الحسابات المخالفة أو المتلاعبة بالنظام.'],
+  refund:['↩️ سياسة الاسترجاع','المشتريات الرقمية المُسلَّمة غير قابلة للاسترجاع النقدي. نعوّض أو نردّ المبلغ عند: خصم المبلغ دون وصول المشترية، أو خصم مكرر، أو عطل تقني يمنع الاستخدام، بشرط التواصل خلال 14 يوماً مع رقم الطلب.'],
+  privacy:['🔒 الخصوصية','نحفظ تقدمك واسم اللاعب ورمز الهوية فقط. لا نخزّن بيانات البطاقات (تتم المعالجة لدى بوابة الدفع). لا نبيع بياناتك.'],
+  contact:['✉️ تواصل معنا',`المالك: ${esc(C.owner)}<br>${C.email?`البريد: <span class="ltr">${esc(C.email)}</span><br>`:''}${C.whatsapp?`واتساب: <span class="ltr">${esc(C.whatsapp)}</span><br>`:''}${(!C.email&&!C.whatsapp)?'(لم تُضف وسيلة تواصل بعد)':''}`]}[k]||[];
+  modal(`<h2>${T[0]}</h2><div style="width:100%;line-height:1.8">${T[1]}</div><div class="sub"><a href="${url}#${k}" target="_blank" rel="noopener">النص الكامل</a></div>`,[['إغلاق','',closeModal]]);
 }

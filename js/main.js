@@ -21,11 +21,11 @@ function showStart(){stopAll();$('scrStart').classList.add('on');$('scrMain').cl
 function showMain(t){tab=t||tab;stopAll();$('scrStart').classList.remove('on');$('scrMain').classList.add('on');render()}
 const ACTIONS={
   ...VACT,...TUTACT,...ROOMACT,...SOCACT,
-  import:()=>$('file').click(),export:exportSave,
+  import:importModal,savecode:saveCode,copyid:copyId,export:exportSave,
   mute:()=>{S.mute=!S.mute;save();topBar()},
   buy:d=>buy(d.k),skin:d=>chooseSkin(d.k),shoptab:d=>{shopTab=d.k;render()},moretab:d=>{moreTab=d.k;render()},
   deal:d=>dealBuy(d.k),buywp:d=>buyWeapon(d.w),buychest:d=>buyChest(d.k),
-  train:d=>trainTroop(d.t,+d.n),tup:d=>upTroop(d.t),heroup:upHero,setwp:d=>{S.wp=d.w;save();render()},
+  train:d=>trainTroop(d.t,+d.n),tup:d=>upTroop(d.t),heroup:upHero,rushlab:rushLab,legal:d=>showLegal(d.k),setwp:d=>{S.wp=d.w;save();render()},
   look:()=>showMain('look'),lookc:d=>{S.look[d.k]=+d.i;save();render()},lookg:d=>{const L=S.look;L.g=d.g;
     if(d.g==='f'){if(['bald','buzz','short','spiky','mohawk'].includes(L.hair))L.hair='long';if(L.top==='tee')L.top='blouse';if(L.bottom==='jeans'||L.bottom==='shorts')L.bottom='skirt'}
     else{if(['long','pony','bob','braid','bun'].includes(L.hair))L.hair='short';if(L.top==='blouse'||L.top==='dress')L.top='tee';if(L.bottom==='skirt')L.bottom='jeans'}
@@ -39,7 +39,7 @@ const ACTIONS={
   host:()=>Net.host($('roomMode').value),join:()=>Net.join($('roomCode').value),quick:()=>Net.quick()
 };
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-act],[data-tab]');if(!el||el.disabled)return;
+  const el=e.target.closest('[data-act],[data-tab]');if(!el||el.disabled)return;if(el.tagName==='A'&&!el.target)e.preventDefault();
   Sfx.init();Sfx.play('click');
   if(el.dataset.more)moreTab=el.dataset.more;
   if(el.dataset.tab)showMain(el.dataset.tab);else if(ACTIONS[el.dataset.act])ACTIONS[el.dataset.act](el.dataset);
@@ -94,7 +94,7 @@ function loop(now){
 }
 S=load();
 if(S){
-  finishBuilds();
+  finishBuilds();finishLab();
   const attack=offlineAttack();
   showMain('city');
   if(attack)modal(`<h2>🚨 هوجمت قريتك أثناء غيابك</h2><p>🤖 ${esc(attack.name)} ${attack.loot?`نهب ${fmt(attack.loot)} ذهباً`:'لم ينجح في نهب شيء'}</p><p class="sub">لديك الآن درع 30 دقيقة</p>`,[['حسناً','green',closeModal]]);
@@ -104,3 +104,5 @@ if(S){
 setInterval(()=>{if(S)tickCity()},500);
 setInterval(()=>{if(S&&!document.hidden)save()},20000);
 requestAnimationFrame(loop);
+/* PWA: تسجيل عامل الخدمة (يعمل على https أو localhost فقط) */
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js').catch(()=>{}))}
