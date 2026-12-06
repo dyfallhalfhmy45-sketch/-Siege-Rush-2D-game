@@ -1,7 +1,7 @@
 // Edge Function: gumroad-ping  (انشرها بـ --no-verify-jwt)
 // في Gumroad → Settings → Advanced → Ping ضع:  https://<ref>.supabase.co/functions/v1/gumroad-ping?key=<GUMROAD_PING_KEY>
 // الأسرار: GUMROAD_PING_KEY (سر عشوائي طويل)، GUMROAD_SELLER_ID، GUMROAD_TOKEN (اختياري للتحقق من البيع عبر API)،
-//          GUMROAD_PACKS مثل {"qantara-gem1":"gem1","qantara-g1":"g1"}  (product_permalink → معرّف الحزمة)
+//          GUMROAD_PACKS = {"gryyly":"g1","rcviqt":"g2","opkjaj":"gem1","rtedbw":"gem2","rlymj":"sh8","jxzxt":"starter"}
 // ملاحظة: ping في Gumroad لا يحمل توقيعاً، لذا نعتمد على سر الرابط + seller_id + (إن وُجد) التحقق من البيع عبر API.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -19,7 +19,9 @@ Deno.serve(async (req) => {
   const saleId = f.get("sale_id") ?? "";
   const playerId = f.get("url_params[player_id]") ?? "";
   const packs = JSON.parse(Deno.env.get("GUMROAD_PACKS") ?? "{}");
-  const pack = packs[f.get("product_permalink") ?? ""];            // الحزمة من المنتج، لا من العميل
+  // Gumroad قد يرسل الرابط كاملاً أو الاسم المختصر: نأخذ آخر جزء من المسار (مثل gryyly)
+  const slug = (f.get("product_permalink") ?? f.get("permalink") ?? "").split("?")[0].replace(/\/+$/, "").split("/").pop() ?? "";
+  const pack = packs[slug];                                          // الحزمة من المنتج، لا من العميل
   if (!saleId || !pack || !/^ID-\d{4}-[A-Z]{3}-[0-9A-F]{12}$/.test(playerId)) return new Response("bad request", { status: 400 });
 
   const token = Deno.env.get("GUMROAD_TOKEN");

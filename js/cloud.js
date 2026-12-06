@@ -2,7 +2,24 @@
 /* قنطرة · الحفظ السحابي والمحفظة عبر Supabase (REST مباشرة بلا مكتبة).
    معطّل حتى تملأ URL و ANON. مفتاح anon عام بطبيعته؛ الأمان من RLS والدوال في supabase/schema.sql. */
 /* روابط منتجات Gumroad: ضع رابط كل حزمة (https://اسمك.gumroad.com/l/xxxx). الفارغ يعني الرجوع لـ create-checkout (Moyasar) */
-const GUMROAD_URLS={g1:'',g2:'',gem1:'',gem2:'',sh8:'',starter:''};
+const GUMROAD_URLS={
+  g1:'https://dyfall6.gumroad.com/l/gryyly',       // حقيبة ذهب · 4 ر.س
+  g2:'https://dyfall6.gumroad.com/l/rcviqt',       // خزنة ذهب · 15 ر.س
+  gem1:'https://dyfall6.gumroad.com/l/opkjaj',     // 50 جوهرة · 10 ر.س
+  gem2:'https://dyfall6.gumroad.com/l/rtedbw',     // 300 جوهرة · 50 ر.س
+  sh8:'https://dyfall6.gumroad.com/l/rlymj',       // درع 8 ساعات · 8 ر.س
+  starter:'https://dyfall6.gumroad.com/l/jxzxt'    // حزمة البداية · 20 ر.س
+};
+/* رسالة خطأ مفهومة للاعب/للمطوّر بدل «تعذر الاتصال» العامة */
+function cloudErr(e){
+  const m=String(e&&e.message||e);
+  if(/anonymous/i.test(m))return'فعّل Anonymous sign-ins في Supabase';
+  if(/rate/i.test(m))return'محاولات كثيرة، انتظر ساعة';
+  if(/404|PGRST202|function/i.test(m))return'قاعدة البيانات غير مجهزة: شغّل schema.sql';
+  if(/401|403|apikey|JWT/i.test(m))return'مفتاح Supabase غير مقبول';
+  if(/Failed to fetch|NetworkError|Load failed/i.test(m))return'لا يوجد اتصال بالإنترنت أو الخادم';
+  return'خطأ من الخادم: '+m.slice(0,60);
+}
 const CLOUD={
   URL:'https://sworzhhwjfoouqvnvxad.supabase.co',
   ANON:'sb_publishable_hV_YJnOxpm9uyPUMqZsXfw_Zg3HSPUQ',  // مفتاح عام (publishable) فقط. لا تضع secret/service_role هنا أبداً
@@ -35,7 +52,7 @@ const CLOUD={
   /* استرجاع الهوية على جهاز جديد بكتابة الكود (يُنقل الملف والمحفظة لهذا الجهاز) */
   async restore(id){await this.login();const d=await this._f('/rest/v1/rpc/restore_profile',{method:'POST',body:JSON.stringify({p_id:id})});return d?sanitizeSave(d):null},
   async wallet(){await this.login();const r=await this._f(`/rest/v1/wallets?user_id=eq.${this.uid}&select=gems`);return r[0]||{gems:0}},
-  async refreshWallet(){if(!this.on())return;try{this.W=await this.wallet()}catch(e){}if(typeof tab!=='undefined'&&tab==='shop'&&!$('modal').classList.contains('on'))render()},
+  async refreshWallet(){if(!this.on())return;try{this.W=await this.wallet()}catch(e){console.warn('wallet',e.message)}if(typeof tab!=='undefined'&&tab==='shop'&&!$('modal').classList.contains('on'))render()},
   async spendGems(n,item){await this.login();return this._f('/rest/v1/rpc/spend_gems',{method:'POST',body:JSON.stringify({p_amount:n,p_item:item})})},
   /* تسلُّم ذهب/حديد/درع الحزم المدفوعة (مرة واحدة لكل شراء) */
   async claim(){

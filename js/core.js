@@ -5,7 +5,7 @@ let CLOCK_OFF=0;
 function NOW(){const t=Date.now()+CLOCK_OFF;return(typeof S!=='undefined'&&S&&S.lastSeen>t)?S.lastSeen:t}
 const CONFIG={
   /* بيانات التواصل والقبول لدى بوابة الدفع: عدّلها قبل الإطلاق */
-  CONTACT:{owner:'ضيف الله الفهمي',email:'',whatsapp:'',legalUrl:'legal.html'},
+  CONTACT:{owner:'ضيف الله الفهمي',email:'dyfallhalfhmy45@gmail.com',legalUrl:'legal.html'},
   // روابط دفع اختيارية لكل حزمة. عند تركها فارغة يعمل المتجر كمحاكاة بلا أي خصم.
   // موقع ثابت لا يستطيع التحقق من الدفع، لذلك لا تُضاف المشتريات تلقائياً عند استخدام رابط.
   PAY_LINKS:{g1:'',g2:'',gem1:'',gem2:'',sh2:'',sh8:'',starter:''},
@@ -201,7 +201,7 @@ function importText(raw){
     if(!/^ID-\d{4}-[A-Z]{3}-[0-9A-F]{12}$/.test(id)){Sfx.play('error');toast('هذه هوية قديمة بلا رمز سري: استرجعها من ملف الحفظ .json');return}
     if(!CLOUD.on()){Sfx.play('error');modal('<h2>الحفظ السحابي غير مفعّل</h2><div style="width:100%">كود الهوية وحده لا يحمل بياناتك. استخدم ملف الحفظ .json أو «كود الحفظ» الطويل، أو فعّل Supabase.</div>',[['حسناً','',closeModal]]);return}
     toast('⏳ جاري الاسترجاع…');
-    CLOUD.restore(id).then(o=>{if(o&&o.id===id)offerApply(o);else{Sfx.play('error');toast('لا توجد بيانات لهذه الهوية')}}).catch(e=>{Sfx.play('error');toast(/rate/.test(e.message)?'محاولات كثيرة، انتظر ساعة':'تعذر الاتصال بالخادم')});
+    CLOUD.restore(id).then(o=>{if(o&&o.id===id)offerApply(o);else{Sfx.play('error');toast('لا توجد بيانات لهذه الهوية')}}).catch(e=>{Sfx.play('error');toast(cloudErr(e))});
     return;
   }
   let w=null;
