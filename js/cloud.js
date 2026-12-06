@@ -30,8 +30,70 @@ const CLOUD={
     await this._f('/rest/v1/profiles?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
       body:JSON.stringify({user_id:this.uid,id_hash:await this._hash(S.id),public_id:pubId(S.id),name:S.name,score:S.score,data:S,updated_at:new Date().toISOString()})});
   },
-  /* استرجاع الهوية على جهاز جديد بكتابة الكود (يُنقل الملف والمحفظة لهذا الجهاز) */
-  async restore(id){await this.login();const d=await this._f('/rest/v1/rpc/restore_profile',{method:'POST',body:JSON.stringify({p_id:id})});return d?sanitizeSave(d):null},
+  /* استخراج المعرّف الأساسي مثل ID-2160-KSA من أي نص أو معرّف طويل */
+  normalizeId(raw){
+    const s=String(raw||'').trim();
+    const m=s.match(/^(ID-\d+-[A-Z]+)/i);
+    return m?m[1].toUpperCase():s;
+  },
+  /* استرجاع الهوية عبر RPC restore_profile ثم fallback مباشر إلى profiles */
+  async restore(id){
+    const raw=String(id||'').trim();
+    if(!raw)return null;
+    if(raw.startsWith('{')){
+      const parsed=JSON.parse(raw);
+      return typeof sanitizeSave==='function'?sanitizeSave(parsed):parsed;
+    }
+    if(!this.on())return null;
+    await this.login();
+    const shortId=this.normalizeId(raw);
+    const hash=await this._hash(raw);
+    try{
+      const d=await this._f('/rest/v1/rpc/restore_profile',{method:'POST',body:JSON.stringify({p_id:raw})});
+      if(d)return typeof sanitizeSave==='function'?sanitizeSave(d):d;
+    }catch(e){}
+    if(shortId!==raw){
+      try{
+        const d2=await this._f('/rest/v1/rpc/restore_profile',{method:'POST',body:JSON.stringify({p_id:shortId})});
+        if(d2)return typeof sanitizeSave==='function'?sanitizeSave(d2):d2;
+      }catch(e){}
+    }
+    const q=`/rest/v1/profiles?or=(public_id.eq.${encodeURIComponent(shortId)},public_id.eq.${encodeURIComponent(raw)},id_hash.eq.${encodeURIComponent(raw)},id_hash.eq.${encodeURIComponent(hash)})&select=*&limit=1`;
+    const rows=await this._f(q);
+    if(!Array.isArray(rows)||!rows.length)return null;
+    const prof=rows[0];
+    const base=(prof.data&&typeof prof.data==='object')?prof.data:{};
+    const merged={...base,id:base.id||raw,name:prof.name||base.name,score:typeof prof.score==='number'?prof.score:base.score};
+    return typeof sanitizeSave==='function'?sanitizeSave(merged):merged;
+  },
+  /* استرجاع من ملف .json */
+  async restoreFromFile(file){
+    if(!file)throw new Error('لم يتم اختيار ملف');
+    const txt=await new Promise((res,rej)=>{
+      const fr=new FileReader();
+      fr.onload=()=>res(String(fr.result||''));
+      fr.onerror=()=>rej(new Error('تعذر قراءة الملف'));
+      fr.readAsText(file);
+    });
+    const obj=JSON.parse(txt);
+    return typeof sanitizeSave==='function'?sanitizeSave(obj):obj;
+  },
+  /* دالة موحدة للاسترجاع بالرقم أو الملف وتطبيق البيانات مباشرة */
+  async recoverIdentity({inputValue='',file=null,onSuccess=null}={}){
+    const data=file?await this.restoreFromFile(file):await this.restore(inputValue);
+    if(!data)return null;
+    if(typeof onSuccess==='function'){
+      await onSuccess(data);
+    }else if(typeof applySave==='function'){
+      applySave(data);
+    }else{
+      window.S=Object.assign(window.S||{},data);
+      if(typeof save==='function')save();
+      if(typeof topBar==='function')topBar();
+      if(typeof render==='function')render();
+    }
+    return data;
+  },
   async wallet(){await this.login();const r=await this._f(`/rest/v1/wallets?user_id=eq.${this.uid}&select=gems`);return r[0]||{gems:0}},
   async refreshWallet(){if(!this.on())return;try{this.W=await this.wallet()}catch(e){}if(typeof tab!=='undefined'&&tab==='shop'&&!$('modal').classList.contains('on'))render()},
   async spendGems(n,item){await this.login();return this._f('/rest/v1/rpc/spend_gems',{method:'POST',body:JSON.stringify({p_amount:n,p_item:item})})},
