@@ -11,7 +11,7 @@ function render(){
   topBar();
   const city=tab==='city';
   $('view').style.display=city?'none':'';
-  $('village').style.display=city?'block':'';
+  $('village').style.display=city?'block':'none';
   if(city){if(!village)startVillage();tickCity()}
   else{village=null;$('view').innerHTML={play:viewPlay,army:viewArmy,shop:viewShop,more:viewMore,look:viewLook}[tab]();$('view').scrollTop=0}
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('sel',b.dataset.tab===tab||(tab==='look'&&b.dataset.tab==='army')));
@@ -52,6 +52,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyQ'&&!e.repeat&&arena&&arena.type==='raid')cycleWeapon();
   if(e.code==='KeyE'&&village&&!arena&&village.fp)fpInteract();
   if(room&&room.fp&&e.code==='KeyE'&&!e.repeat)fpRoomInteract();
+  if(room&&e.code==='KeyV'&&!e.repeat)toggleRoomView();
   if(room&&room.watch){if(e.code==='ArrowRight')tvCh(1);if(e.code==='ArrowLeft')tvCh(-1)}
 });
 addEventListener('keyup',e=>{keys[e.code]=false});

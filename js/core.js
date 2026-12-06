@@ -187,7 +187,7 @@ function exportSave(){
 }
 function offerApply(o){
   o.exported=true;
-  const apply=()=>{S=o;S.tut.done=true;save();closeModal();showMain('city');Sfx.play('win');toast('أهلاً بعودتك '+S.name);if(CLOUD.on()){CLOUD.ready=false;CLOUD.init()}};
+  const apply=()=>{S=o;S.tut.done=true;save();closeModal();showMain('city');Sfx.play('win');toast('أهلاً بعودتك '+S.name);if(CLOUD.on()){CLOUD.ready=false;CLOUD.init().then(()=>CLOUD.saveProgress()).catch(()=>{})}};
   if(S&&S.id!==o.id)modal(`<h2>استبدال الهوية الحالية؟</h2><p>ستحل هوية ${esc(o.name)} محل هويتك. صدّر الحالية أولاً إن أردت الاحتفاظ بها.</p>`,[['استبدال','red',apply],['إلغاء','',closeModal]]);
   else apply();
 }
@@ -207,18 +207,22 @@ function importText(raw){
   let w=null;
   try{w=JSON.parse(raw)}catch(e){try{w=JSON.parse(decodeURIComponent(escape(atob(raw.replace(/\s+/g,'')))))}catch(e2){}}
   try{
-    if(!w||w.game!=='bsr2d'||typeof w.data!=='string'||checksum(w.data)!==w.sum)throw 0;
-    const o=sanitizeSave(JSON.parse(w.data));if(!o)throw 0;offerApply(o);
-  }catch(e){Sfx.play('error');toast('الكود تالف أو ليس ملف هوية للعبة')}
+    let o=null;
+    if(w&&w.game==='bsr2d'&&typeof w.data==='string'){if(checksum(w.data)!==w.sum)throw 0;o=sanitizeSave(JSON.parse(w.data))}
+    else if(w&&typeof w==='object'&&Array.isArray(w.items)&&w.id)o=sanitizeSave(w);   // ملف حفظ خام (نسخة S نفسها)
+    if(!o)throw 0;offerApply(o);
+  }catch(e){Sfx.play('error');toast('الكود أو الملف تالف أو ليس ملف هوية للعبة')}
 }
 function importSave(file){
   if(!file||file.size>400000){toast('ملف غير صالح');return}
   const r=new FileReader();r.onload=()=>importText(r.result);r.readAsText(file);
 }
 function importModal(){
-  modal(`<h2>استيراد هوية</h2><div style="width:100%;line-height:1.7">الصق <b>كود الهوية</b> (ID-…) لاسترجاعه من السحابة، أو <b>كود الحفظ</b> الطويل، أو اختر ملف .json</div>
-  <textarea id="impTxt" rows="4" dir="ltr" spellcheck="false" placeholder="ID-1234-KSA-0123456789AB" style="width:100%;font-family:monospace"></textarea>`,
-  [['✔ استرجاع','green',()=>importText($('impTxt').value)],['📁 اختيار ملف','blue',()=>{closeModal();$('file').click()}],['إلغاء','',closeModal]]);
+  modal(`<h2>استيراد هوية</h2><div style="width:100%;line-height:1.7">الصق <b>كود الهوية الكامل</b> (ID-1234-KSA-0123456789AB) لاسترجاعه من السحابة، أو نص الحفظ، أو اختر ملف <b>.json</b></div>
+  <textarea id="impTxt" rows="4" dir="ltr" spellcheck="false" placeholder="ID-1234-KSA-0123456789AB" style="width:100%;font-family:monospace"></textarea>
+  <label class="btn blue" style="cursor:pointer">📁 اختيار ملف .json<input type="file" id="impFile" accept=".json,application/json" style="display:none"></label>`,
+  [['✔ استرجاع','green',()=>importText($('impTxt').value)],['إلغاء','',closeModal]]);
+  const f=$('impFile');if(f)f.onchange=()=>{if(f.files[0]){importSave(f.files[0]);f.value=''}};
 }
 function saveCode(){
   const data=JSON.stringify(S),w=JSON.stringify({game:'bsr2d',data,sum:checksum(data)}),code=btoa(unescape(encodeURIComponent(w)));

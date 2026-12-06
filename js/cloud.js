@@ -1,9 +1,11 @@
 'use strict';
 /* قنطرة · الحفظ السحابي والمحفظة عبر Supabase (REST مباشرة بلا مكتبة).
    معطّل حتى تملأ URL و ANON. مفتاح anon عام بطبيعته؛ الأمان من RLS والدوال في supabase/schema.sql. */
+/* روابط منتجات Gumroad: ضع رابط كل حزمة (https://اسمك.gumroad.com/l/xxxx). الفارغ يعني الرجوع لـ create-checkout (Moyasar) */
+const GUMROAD_URLS={g1:'',g2:'',gem1:'',gem2:'',sh8:'',starter:''};
 const CLOUD={
-  URL:'https://sworzhhwjfoouqvnvxad.supabase.co',   // مثال: https://abcdxyz.supabase.co
-  ANON:'sb_publishable_hV_YJnOxpm9uyPUMqZsXfw_Zg3HSPUQ',  // anon public key فقط. لا تضع service_role هنا أبداً
+  URL:'https://sworzhhwjfoouqvnvxad.supabase.co',
+  ANON:'sb_publishable_hV_YJnOxpm9uyPUMqZsXfw_Zg3HSPUQ',  // مفتاح عام (publishable) فقط. لا تضع secret/service_role هنا أبداً
   tok:null,uid:null,W:{gems:0},ready:false,
   on(){return !!(this.URL&&this.ANON)},
   async _f(path,opt={}){
@@ -50,6 +52,22 @@ const CLOUD={
     if(S&&S.lastSeen>srv+3e5){S.lastSeen=srv;save()}
   },
   async orderStatus(id){await this.login();const r=await this._f(`/rest/v1/orders?id=eq.${encodeURIComponent(id)}&select=status`);return r[0]?r[0].status:null},
+  /* الشراء: رابط Gumroad إن وُجد (يُفتح مباشرة من ضغطة المستخدم كي لا يحجبه Safari)، وإلا create-checkout */
+  buy(pack){
+    const base=GUMROAD_URLS[pack];
+    if(base&&/^https:\/\//.test(base)&&S){
+      const u=new URL(base);u.searchParams.set('player_id',S.id);u.searchParams.set('pack',pack);
+      const w=window.open(u.toString(),'_blank','noopener');if(!w)location.href=u.toString();
+      this.watchReturn();return Promise.resolve();
+    }
+    return this.checkout(pack);
+  },
+  /* عند رجوع اللاعب لتبويب اللعبة بعد الدفع: نستلم المشتريات ونحدّث المحفظة (محاولات قصيرة لأن الـ webhook قد يتأخر) */
+  watchReturn(){
+    if(this._w)return;this._w=true;
+    const run=async()=>{for(let i=0;i<6;i++){try{if(await this.claim()){await this.refreshWallet();break}await this.refreshWallet()}catch(e){}await new Promise(r=>setTimeout(r,4000))}};
+    const h=()=>{if(!document.hidden)run()};document.addEventListener('visibilitychange',h);setTimeout(()=>{document.removeEventListener('visibilitychange',h);this._w=false},30*60*1000);
+  },
   /* السعر لا يرسله العميل: نرسل معرّف الحزمة فقط */
   async checkout(pack){
     await this.login();const j=await this._f('/functions/v1/create-checkout',{method:'POST',body:JSON.stringify({pack})});
@@ -61,6 +79,7 @@ const CLOUD={
       await this.login();await this.syncClock();await this.claim();await this.refreshWallet();
       setInterval(()=>this.syncClock().catch(()=>{}),6e5);
       const q=new URLSearchParams(location.search),order=q.get('order');
+      if(q.get('paid')&&!order){history.replaceState(null,'',location.pathname);toast('⏳ نتأكد من الدفع…');for(let i=0;i<8;i++){if(await this.claim().catch(()=>false))break;await new Promise(r=>setTimeout(r,3000))}await this.refreshWallet()}
       if(q.get('paid')&&/^[0-9a-f-]{36}$/.test(order||'')){
         history.replaceState(null,'',location.pathname);toast('⏳ نتأكد من الدفع…');
         let st=null;for(let i=0;i<10&&st!=='paid';i++){await new Promise(r=>setTimeout(r,3000));st=await this.orderStatus(order).catch(()=>null)}
