@@ -11,7 +11,7 @@ function render(){
   topBar();
   const city=tab==='city';
   $('view').style.display=city?'none':'';
-  $('village').style.display=city?'block':'none';
+  $('village').style.display=city?'block':'';
   if(city){if(!village)startVillage();tickCity()}
   else{village=null;$('view').innerHTML={play:viewPlay,army:viewArmy,shop:viewShop,more:viewMore,look:viewLook}[tab]();$('view').scrollTop=0}
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('sel',b.dataset.tab===tab||(tab==='look'&&b.dataset.tab==='army')));
@@ -19,9 +19,75 @@ function render(){
 }
 function showStart(){stopAll();$('scrStart').classList.add('on');$('scrMain').classList.remove('on')}
 function showMain(t){tab=t||tab;stopAll();$('scrStart').classList.remove('on');$('scrMain').classList.add('on');render()}
+
+/* استرجاع الهوية بالرقم أو بملف .json في نافذة واحدة */
+async function applyRecoveredIdentity(data) {
+  if (!data || typeof data !== 'object') throw new Error('بيانات الهوية غير صالحة');
+  if (typeof sanitizeSave === 'function') {
+    S = sanitizeSave(data);
+  } else {
+    S = Object.assign(S || {}, data);
+  }
+  S.exported = true;
+  save();
+  if (typeof CLOUD !== 'undefined' && CLOUD && CLOUD.on()) {
+    try {
+      await CLOUD.login();
+      await CLOUD.saveProgress();
+      await CLOUD.claim();
+      await CLOUD.refreshWallet();
+    } catch (e) {
+      console.warn('sync after recover:', e);
+    }
+  }
+  closeModal();
+  if (typeof topBar === 'function') topBar();
+  showMain('city');
+  if (typeof render === 'function') render();
+  Sfx.play('gem');
+  toast('✅ تم استرجاع الهوية بنجاح');
+}
+
+function openUnifiedRecoveryModal() {
+  modal(
+    `<h2>استرجاع الهوية</h2>
+     <p class="sub">أدخل رقم الهوية (مثال: <span class="ltr">ID-2160-KSA-664EE54F16D6</span>) أو اختر ملف حفظ <span class="ltr">.json</span></p>
+     <input id="recIdInput" type="text" placeholder="اكتب رقم الهوية أو كود JSON هنا" class="ltr" style="width:100%;margin-bottom:10px">
+     <div id="recStatus" class="sub" style="min-height:20px"></div>`,
+    [
+      ['✓ استرجاع', 'green', async () => {
+        const st = $('recStatus');
+        const val = ($('recIdInput') && $('recIdInput').value || '').trim();
+        if (st) st.textContent = '⏳ جاري البحث والاسترجاع...';
+        try {
+          if (typeof CLOUD !== 'undefined' && CLOUD && typeof CLOUD.recoverIdentity === 'function') {
+            const d = await CLOUD.recoverIdentity({ inputValue: val });
+            if (!d) throw new Error('لم يتم العثور على هوية بهذا الرقم');
+            await applyRecoveredIdentity(d);
+          } else if (typeof restoreId === 'function') {
+            const d = await restoreId(val);
+            if (!d) throw new Error('لم يتم العثور على هوية بهذا الرقم');
+            await applyRecoveredIdentity(d);
+          } else {
+            throw new Error('دالة الاسترجاع غير متاحة');
+          }
+        } catch (err) {
+          if (st) st.textContent = '❌ ' + (err && err.message ? err.message : 'تعذر الاسترجاع');
+          Sfx.play('error');
+        }
+      }],
+      ['📂 اختيار ملف', 'blue', () => {
+        const f = $('file');
+        if (f) f.click();
+      }],
+      ['إلغاء', '', closeModal]
+    ]
+  );
+}
+
 const ACTIONS={
   ...VACT,...TUTACT,...ROOMACT,...SOCACT,
-  import:importModal,savecode:saveCode,copyid:copyId,export:exportSave,
+  import:openUnifiedRecoveryModal,savecode:saveCode,copyid:copyId,export:exportSave,
   mute:()=>{S.mute=!S.mute;save();topBar()},
   buy:d=>buy(d.k),skin:d=>chooseSkin(d.k),shoptab:d=>{shopTab=d.k;render()},moretab:d=>{moreTab=d.k;render()},
   deal:d=>dealBuy(d.k),buywp:d=>buyWeapon(d.w),buychest:d=>buyChest(d.k),
@@ -65,7 +131,28 @@ $('btnCreate').onclick=()=>{
   Sfx.init();S=createPlayer(name,$('inCountry').value);save();Sfx.play('gem');
   modal('<h2>صدرت هويتك!</h2>'+idCardHtml()+'<p class="sub">احفظ رقمها، فكل تقدمك مرتبط بها.</p>',[['ادخل القرية','green',()=>{closeModal();showMain('city');tutStart()}]]);
 };
-$('file').onchange=e=>{importSave(e.target.files[0]);e.target.value=''};
+if($('file')){
+  $('file').onchange=async e=>{
+    const file=e.target.files&&e.target.files[0];
+    e.target.value='';
+    if(!file)return;
+    const st=$('recStatus');
+    if(st)st.textContent='⏳ جاري قراءة الملف...';
+    try{
+      if(typeof CLOUD!=='undefined'&&CLOUD&&typeof CLOUD.recoverIdentity==='function'){
+        const d=await CLOUD.recoverIdentity({file});
+        await applyRecoveredIdentity(d);
+      }else if(typeof importSave==='function'){
+        await importSave(file);
+        closeModal();
+        toast('✅ تم استيراد الملف بنجاح');
+      }
+    }catch(err){
+      if(st)st.textContent='❌ '+(err&&err.message?err.message:'ملف غير صالح');
+      Sfx.play('error');
+    }
+  };
+}
 $('vView').onclick=()=>{Sfx.init();Sfx.play('click');toggleVillageView()};
 $('aQuit').onclick=()=>{
   if(!arena||arena.over)return;
