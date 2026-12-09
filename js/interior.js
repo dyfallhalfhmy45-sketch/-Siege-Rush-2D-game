@@ -1,5 +1,5 @@
 'use strict';
-/* داخل المباني: غرف يمكن دخولها وتأثيثها (تلفزيون بقنوات وريموت، مجلس، سرير، بيانو...) */
+/* داخل المباني: غرف يمكن دخولها وتأثيثها (تلفزيون بقنوات وريموت، مجلس، سرير، بيانو…) */
 let room=null;
 const ROOM_KIND=t=>({hall:'house',hut:'house',gmine:'mine',imine:'mine',camp:'army',barracks:'army',yard:'army'}[t]||(IT[t]&&IT[t].k==='def'?'tower':'misc'));
 const ROOM_THEME={
@@ -115,12 +115,12 @@ function enterRoom(id,fp){
   $('scrMain').classList.add('on');
   village=null;tab='room';
   $('village').style.display='none';$('view').style.display='none';$('room').style.display='block';
-  rebuildRoom();room.hero=makeEnt('hero',W/2,H-2,{team:0,spr:heroSprites(S.look,S.heroLv),wp:S.wp,r:.3,spd:4,ang:-Math.PI/2});room.world.ents.push(room.hero);
+  rebuildRoom();room.hero=makeEnt('hero',W/2,H-2,{team:0,spr:heroSprites(S.look,S.heroLv),wp:S.wp,r:.3,spd:4,ang:-Math.PI/2});room.world.ents.push(room.hero);if(kind==='army'){TR.spawn();setTimeout(()=>{if(room&&room.fp)toast('المس جندياً أو المدرب لتتحدث معه')},900)}
   buildPad($('rPad'),room.fp);syncRoomUi();Sfx.tone(160,.35,'sawtooth',.05,90);
   $('rView').textContent=room.fp?'🗺 منظور ثالث':'👁 منظور أول';$('rTitle').textContent=`${d.n} · ${ROOM_THEME[kind].name}`;
   if(!room.list.length)toast('غرفة فارغة. اضغط 🛋️ تأثيث لتشتري أثاثاً');
 }
-function leaveRoom(){room=null;$('room').style.display='none';$('remote').classList.remove('on');showMain('city')}
+function leaveRoom(){TR.onLeave();room=null;$('room').style.display='none';$('remote').classList.remove('on');showMain('city')}
 function rebuildRoom(){
   const r=room,old=r.world?r.world.ents:[];r.world=makeWorld(r.W,r.H);
   for(let x=1;x<r.W-1;x++)for(let y=0;y<2;y++)addBlock(r.world,'wall',x,y,1,1,Infinity,{friendly:-5});
@@ -157,7 +157,7 @@ function syncRoomUi(){
   const r=room;if(!r)return;
   $('rEdit').textContent=r.edit?'✔ تم':'🛋️ تأثيث';$('rEdit').classList.toggle('sel',r.edit);
   $('rTools').style.display=r.edit?'flex':'none';
-  $('rComfort').textContent=`⭐ راحة ${comfortTotal()} (+${comfortBonus()}%)`;
+  $('rComfort').textContent=`⭐ راحة ${comfortTotal()} (+${comfortBonus()}%)`+(r.kind==='army'?' · '+MOODS[TR.comfort().lvl]:'');$('rTr').style.display=$('rOrd').style.display=r.kind==='army'?'':'none';
   const s=r.sel;$('rSel').style.display=r.edit&&s?'flex':'none';if(s)$('rSelName').textContent=FURN[s.f][0];
 }
 
@@ -200,7 +200,7 @@ function tvOff(){if(room){room.watch=null}$('remote').classList.remove('on')}
 
 /* ---------- الحلقة والرسم ---------- */
 function updateRoom(dt){
-  const r=room;if(!r||!r.world)return;r.t+=dt;if(r.chFlash>0)r.chFlash-=dt;
+  const r=room;if(!r||!r.world)return;r.t+=dt;if(r.chFlash>0)r.chFlash-=dt;if(r.npcs&&!r.watch)TR.update(dt);
   if(r.watch)return;
   const h=r.hero,moved=drivePlayer(r.world,h,r.fp,dt);if(moved)r.flow=null;
   if(r.flow&&!moved){if(Math.hypot(r.path.x-h.x,r.path.y-h.y)<.4)r.flow=null;else followFlow(r.world,h,r.flow,dt)}
@@ -223,9 +223,10 @@ function drawRoom(){
   x.fillStyle='#4a4f66';x.fillRect(0,0,TS/2,H);x.fillRect(W-TS/2,0,TS/2,H);
   const live=r.t,drawables=[];
   for(const f of r.list)drawables.push({y:f.y+FURN[f.f][3]+(NONSOLID.includes(f.f)?-9:0),f});
-  drawables.push({y:r.hero.y,hero:1});
+  drawables.push({y:r.hero.y,hero:1});if(r.npcs)for(const n of r.npcs)drawables.push({y:n.y,npc:n});
   drawables.sort((a,b)=>a.y-b.y);
   for(const d of drawables){
+    if(d.npc){TR.drawNpc(x,d.npc,r.t);continue}
     if(d.hero){const e=r.hero,img=e.spr[Math.floor(r.t*6)%2];if(img){x.fillStyle='#0003';x.fillRect(e.x*TS-5,e.y*TS-1,10,3);x.drawImage(img,e.x*TS-img.width/2,e.y*TS-img.height+3)}continue}
     const f=d.f;drawFurn(x,f,f.x*TS,f.y*TS,live,live);
     if(r.sel===f&&r.edit){x.strokeStyle='#fff';x.lineWidth=1;x.strokeRect(f.x*TS,f.y*TS,FURN[f.f][2]*TS,FURN[f.f][3]*TS)}
@@ -248,6 +249,7 @@ function roomTile(e){const c=$('rcv'),t=toTile(c,e,room.cam);return{x:t.x,y:t.y,
 const furnAt=(fx,fy)=>room.list.slice().reverse().find(f=>{const d=FURN[f.f];return fx>=f.x&&fx<f.x+d[2]&&fy>=f.y&&fy<f.y+d[3]});
 function fpRoomInteract(){
   const r=room;if(!r)return;
+  if(TR.fpNpc())return;
   for(let d=.4;d<3.2;d+=.2){const tx=r.hero.x+Math.cos(r.hero.ang)*d,ty=r.hero.y+Math.sin(r.hero.ang)*d,f=furnAt(Math.floor(tx),Math.floor(ty));if(f){interactFurn(f);return}}
   toast('لا شيء أمامك');
 }
@@ -261,6 +263,7 @@ function roomPointer(){
     const r=room;if(!r||r.watch)return;Sfx.init();try{c.setPointerCapture(e.pointerId)}catch(_){}
     if(r.fp){input.drag={id:e.pointerId,x:e.clientX,moved:0};return}
     const t=roomTile(e),f=furnAt(t.fx,t.fy);
+    if(!r.edit&&TR.tapNpc(t))return;
     if(r.edit){r.sel=f||null;if(f)r.drag={f,ox:t.fx-f.x,oy:t.fy-f.y,x:f.x,y:f.y,moved:0,id:e.pointerId};syncRoomUi();return}
     if(f&&Math.hypot(f.x+FURN[f.f][2]/2-r.hero.x,f.y+FURN[f.f][3]/2-r.hero.y)<3.2){interactFurn(f);return}
     if(!cellAt(r.world,t.x,t.y)){r.path={x:t.x,y:t.y};r.flow=flowField(r.world,[[t.x,t.y]])}
@@ -280,6 +283,6 @@ function roomPointer(){
 }
 const ROOMACT={
   enter:d=>enterRoom(+d.id),leave:leaveRoom,redit:()=>{if(room.fp&&!room.edit)toggleRoomView();room.edit=!room.edit;room.sel=null;syncRoomUi()},rshop:openFurnShop,buyfurn:d=>buyFurn(d.k),
-  rsell:()=>{if(room.sel)sellFurn(room.sel)},tvnext:()=>tvCh(1),tvprev:()=>tvCh(-1),tvoff:tvOff,
+  rsell:()=>{const f=room.sel;if(!f)return;const d=FURN[f.f];modal(`<h2>بيع ${esc(d[0])}؟</h2><p class="sub">تسترجع نصف السعر فقط.</p>`,[['بيع','red',()=>{closeModal();if(room&&room.list.includes(f))sellFurn(f)}],['إلغاء','',closeModal]])},tvnext:()=>tvCh(1),tvprev:()=>tvCh(-1),tvoff:tvOff,
   rview:toggleRoomView,rinteract:()=>{if(room.sel)interactFurn(room.sel)}
 };

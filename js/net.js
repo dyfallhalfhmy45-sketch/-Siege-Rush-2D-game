@@ -13,14 +13,14 @@ const Net={
   },
   send(m){if(this.conn&&this.conn.open)this.conn.send(m)},
   wait(text){modal(`<h2>${text}</h2>`,[['إلغاء','red',()=>{this.close();closeModal()}]])},
-  host(mode){
+  host(mode,onCode){
     if(!this.ready())return;
     this.onBusy=null;
     this.close();const gen=this.gen,code=String(10000+rand32()%90000);
-    this.wait('جارٍ إنشاء الغرفة...');
+    this.wait('جارٍ إنشاء الغرفة…');
     const p=this.peer=new Peer(CONFIG.ROOM_PREFIX+code);
     p.on('open',()=>{if(gen!==this.gen)return;modal(`<h2>رقم الغرفة</h2><div class="ltr" style="font-size:3rem;font-weight:800;letter-spacing:8px">${code}</div><p>${MODE_NAMES[mode]} · أرسل الرقم لصديقك وانتظر انضمامه</p>`,
-      [['انسخ الرقم','blue',()=>navigator.clipboard&&navigator.clipboard.writeText(code).then(()=>toast('تم النسخ'),()=>{})],['إلغاء','red',()=>{this.close();closeModal()}]])});
+      [['انسخ الرقم','blue',()=>navigator.clipboard&&navigator.clipboard.writeText(code).then(()=>toast('تم النسخ'),()=>{})],['إلغاء','red',()=>{this.close();closeModal()}]]);if(onCode)try{onCode(code)}catch(e){}});
     p.on('connection',c=>this.accept(c,mode,gen));
     p.on('error',e=>this.fail(e,gen));
   },
@@ -29,7 +29,7 @@ const Net={
     if(code.length!==5){toast('رقم الغرفة 5 أرقام');return}
     if(!this.ready())return;
     this.onBusy=null;
-    this.close();const gen=this.gen;this.wait('جارٍ الاتصال...');
+    this.close();const gen=this.gen;this.wait('جارٍ الاتصال…');
     const p=this.peer=new Peer();
     p.on('open',()=>{if(gen===this.gen)this.bind(p.connect(CONFIG.ROOM_PREFIX+code,{reliable:true}),gen,false)});
     p.on('error',e=>this.fail(e,gen));
@@ -112,7 +112,7 @@ const Net={
   // مباراة سريعة: تجرّب الغرف العامة كضيف، ثم تفتح غرفة وتنتظر، ثم تنتقل لمنافس آلي
   quick(){
     if(!this.ready()){this.botMatch();return}
-    this.close();const gen=this.gen;this.wait('🔎 نبحث عن منافس...');
+    this.close();const gen=this.gen;this.wait('🔎 نبحث عن منافس…');
     const slots=[1,2,3,4].map(i=>CONFIG.ROOM_PREFIX+'public-'+i);
     const p=this.peer=new Peer();let i=0,tryTimer=null;
     const next=()=>{

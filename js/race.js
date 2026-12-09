@@ -467,7 +467,7 @@ function endRace(win,why){
   r.over=true;r.aim=null;r.draw=null;
   if(r.pending)r.funny={score:r.pending.score,frames:r.frames.slice(-48)};
   const f=raceFactor(r,win);let res='لا مكافأة (سباق قصير أو بلا تقدم)';
-  if(f>0){S.rlog.push(Date.now());res=award(win,(win?4.5:1.2)*f,win?Math.round(30*f):-10)}
+  if(f>0){S.rlog.push(Date.now());res=award(win||r.online,(win||r.online?4.5:1.2)*f,win?Math.round(30*f):r.online?0:-10)}
   Net.send({t:'end',win:r.coop?win:!win});
   Sfx.play(win?'win':'lose');if(win)burst('🎉',20);
   setTimeout(()=>{

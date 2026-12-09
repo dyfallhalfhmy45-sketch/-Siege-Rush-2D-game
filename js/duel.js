@@ -73,7 +73,7 @@ function duelAI(a){
 function endDuel(){
   const a=arena,mine=a.cannons[a.me].hp,theirs=a.cannons[1-a.me].hp,win=mine>theirs,draw=mine===theirs;
   Net.send({t:'dhp',v:mine}); // آخر قيمة حتى تنتهي الجولة عند الطرفين
-  const text=award(win,win?10:3,win?22:draw?0:-8);
+  const text=award(win||a.online,win||a.online?10:3,win?22:draw||a.online?0:-8);
   const again=a.online?null:()=>startDuel({diff:a.diff});
   finishArena(win,win?'🏆 دمرت مدفع الخصم!':draw?'🤝 تعادل':'💥 تحطم مدفعك',text,again);
 }

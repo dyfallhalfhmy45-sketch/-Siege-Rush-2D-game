@@ -48,7 +48,7 @@ function rebuildVillage(){
 function startVillage(){
   village={world:null,bw:null,zoom:1,cx:WM.W/2,cy:WM.H/2,fp:S.fp,edit:false,tool:null,sel:null,drag:null,hero:null,path:null,flow:null,pan:null};
   village.hero=makeEnt('hero',18,17,{team:0,spr:heroSprites(S.look,S.heroLv),wp:S.wp,r:.3,spd:4.2,ang:Math.PI/2});
-  village.world={ents:[village.hero]};
+  village.world={ents:[village.hero]};setTimeout(()=>TR.vSpawn(),0);
   rebuildVillage();
   $('vView').textContent=village.fp?'🗺 من الأعلى':'👁 منظور أول';
   buildPad($('vPad'),village.fp);syncVillageUi();
@@ -207,7 +207,7 @@ function updateVillage(dt){
     const t=v.path;
     if(Math.hypot(t.x-h.x,t.y-h.y)<.4)v.flow=null;else followFlow(w,h,v.flow,dt);
   }
-  stepEnt(w,h,dt);stepCivs(w,dt);stepFx(w,dt);
+  stepEnt(w,h,dt);stepCivs(w,dt);stepFx(w,dt);TR.vUpdate(dt);
   for(const e of w.ents)if(e.kind==='civ')e.bob+=dt*.5;
 }
 function villageCam(c){
@@ -310,7 +310,7 @@ const VACT={
   up:d=>{const it=itemById(+d.id);if(it)startUp(it)},
   rush:d=>{const it=itemById(+d.id);if(it)rushItem(it)},
   collect:d=>{const it=itemById(+d.id);if(it){collectItem(it);showInfo(it)}},
-  del:d=>{const it=itemById(+d.id);if(it)removeItem(it)},
+  del:d=>{const it=itemById(+d.id);if(!it)return;const t=IT[it.t];if(!t||t.k==='obst'||it.t==='hall'){removeItem(it);return}modal(`<h2>حذف ${esc(t.n)}؟</h2><p class="sub">تسترجع نصف التكلفة فقط.</p>`,[['احذف','red',()=>{closeModal();const x=itemById(+d.id);if(x)removeItem(x)}],['إلغاء','',closeModal]])},
   closeInfo,upwalls:upWalls,collectAll,
   edit:()=>{const v=village;v.edit=!v.edit;v.tool=null;closeInfo();syncVillageUi()},
   tool:d=>{village.tool=village.tool===d.t?null:d.t;syncVillageUi();showInfo(null)},

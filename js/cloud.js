@@ -104,6 +104,7 @@ const CLOUD={
         modal(st==='paid'?'<div style="font-size:3rem">✅</div><h2>تم الدفع بنجاح</h2><div style="width:100%">أُضيفت مشترياتك إلى حسابك. شكراً لدعمك!</div>':'<div style="font-size:3rem">⏳</div><h2>لم يصلنا تأكيد الدفع بعد</h2><div style="width:100%">إن كان المبلغ قد خُصم فستُضاف مشترياتك تلقائياً خلال دقائق. افتح اللعبة مجدداً أو تواصل معنا ومعك رقم الطلب:<br><span class="ltr">'+esc(order)+'</span></div>',[['حسناً','',closeModal],['تواصل','blue',()=>showLegal('contact')]]);
       }
       await this.saveProgress();setInterval(()=>{if(S&&!document.hidden)this.saveProgress().catch(()=>{})},60000);
+      if(typeof FR!=='undefined')FR.start();
     }catch(e){console.warn('cloud',e.message)}
   }
 };

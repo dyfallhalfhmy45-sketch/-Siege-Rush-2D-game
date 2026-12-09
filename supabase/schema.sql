@@ -1,15 +1,14 @@
--- قنطرة · مخطط قاعدة البيانات. شغّله مرة واحدة في Supabase → SQL Editor.
+-- قنطرة · مخطط قاعدة البيانات. شغّله في Supabase → SQL Editor (آمن للتكرار).
 -- قبلها: Authentication → Sign In / Providers → فعّل "Allow anonymous sign-ins".
-create extension if not exists pgcrypto;
+create extension if not exists pgcrypto with schema extensions;
 
--- وقت الخادم لتثبيت ساعة اللعبة (أوقات البناء والدرع والمكافآت اليومية)
 create or replace function server_time() returns timestamptz language sql stable as $$ select now() $$;
 grant execute on function server_time() to anon, authenticated;
 
 -- ===== الجداول =====
-create table if not exists packs(                       -- المرجع الوحيد للأسعار والمكافآت (لا يملك العميل أي سلطة عليه)
+create table if not exists packs(
   pack text primary key,
-  price_halalas int not null check (price_halalas>0),   -- 100 هللة = 1 ريال
+  price_halalas int not null check (price_halalas>0),
   gems int not null default 0, gold int not null default 0, iron int not null default 0, shield_h int not null default 0
 );
 insert into packs(pack,price_halalas,gems,gold,iron,shield_h) values
@@ -20,11 +19,11 @@ on conflict (pack) do update set price_halalas=excluded.price_halalas,gems=exclu
 
 create table if not exists profiles(
   user_id uuid primary key references auth.users on delete cascade,
-  id_hash text unique,                                   -- SHA-256 للهوية الكاملة (السر لا يُخزَّن)
+  id_hash text unique,
   public_id text, name text, score int default 0,
   data jsonb not null, updated_at timestamptz default now()
 );
-create table if not exists wallets(                      -- الجواهر المدفوعة: يكتبها الخادم فقط
+create table if not exists wallets(
   user_id uuid primary key references auth.users on delete cascade,
   gems int not null default 0 check (gems>=0)
 );
@@ -32,13 +31,13 @@ create table if not exists orders(
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users on delete cascade,
   pack text not null references packs,
-  price_halalas int not null,                            -- نسخة السعر لحظة الإنشاء (من جدول packs)
+  price_halalas int not null,
   status text not null default 'pending' check (status in ('pending','paid')),
   provider text, provider_ref text unique,
   created_at timestamptz default now(), paid_at timestamptz
 );
-create table if not exists purchases(                    -- سجل الدفعات المؤكدة + مكافآت تُسلَّم مرة واحدة للعميل
-  event_id text primary key,                             -- provider:payment_id => منع التكرار
+create table if not exists purchases(
+  event_id text primary key,
   order_id uuid unique references orders,
   user_id uuid not null references auth.users on delete cascade,
   pack text not null, amount_halalas int not null, provider text,
@@ -52,16 +51,22 @@ create index if not exists restore_attempts_idx on restore_attempts(user_id, at)
 alter table packs enable row level security;  alter table profiles enable row level security;
 alter table wallets enable row level security; alter table orders enable row level security;
 alter table purchases enable row level security; alter table restore_attempts enable row level security;
+
+drop policy if exists "packs read" on packs;
+drop policy if exists "own profile read" on profiles;
+drop policy if exists "own profile insert" on profiles;
+drop policy if exists "own profile update" on profiles;
+drop policy if exists "own wallet read" on wallets;
+drop policy if exists "own orders read" on orders;
+
 create policy "packs read"  on packs for select using (true);
 create policy "own profile read"   on profiles for select using (auth.uid()=user_id);
 create policy "own profile insert" on profiles for insert with check (auth.uid()=user_id);
 create policy "own profile update" on profiles for update using (auth.uid()=user_id) with check (auth.uid()=user_id);
 create policy "own wallet read" on wallets for select using (auth.uid()=user_id);
 create policy "own orders read" on orders  for select using (auth.uid()=user_id);
--- purchases و restore_attempts: بلا سياسات => لا وصول للعميل إطلاقاً
 
 -- ===== الدوال =====
--- صرف الجواهر المدفوعة: ذري، ولا يمكن أن يصبح الرصيد سالباً
 create or replace function spend_gems(p_amount int, p_item text) returns int
 language plpgsql security definer set search_path=public as $$
 declare left_gems int;
@@ -73,7 +78,6 @@ begin
 end $$;
 revoke all on function spend_gems(int,text) from public, anon; grant execute on function spend_gems(int,text) to authenticated;
 
--- تُستدعى من الـ webhook فقط (service_role). تتحقق من الطلب والسعر ثم تضيف الرصيد مرة واحدة.
 create or replace function credit_purchase(p_event text, p_order uuid, p_amount int, p_provider text) returns text
 language plpgsql security definer set search_path=public as $$
 declare o orders%rowtype; k packs%rowtype;
@@ -97,7 +101,6 @@ end $$;
 revoke all on function credit_purchase(text,uuid,int,text) from public, anon, authenticated;
 grant execute on function credit_purchase(text,uuid,int,text) to service_role;
 
--- يستلم العميل ذهبه/حديده/درعه المشتراة مرة واحدة (تُعلَّم claimed ذرياً)
 create or replace function claim_purchases() returns json
 language plpgsql security definer set search_path=public as $$
 declare r json;
@@ -109,9 +112,9 @@ begin
 end $$;
 revoke all on function claim_purchases() from public, anon; grant execute on function claim_purchases() to authenticated;
 
--- استرجاع الهوية على جهاز جديد: يُنقل الملف والمحفظة والطلبات إلى المستخدم المجهول الحالي. محدود بـ 10 محاولات/ساعة
+-- search_path يشمل extensions لأن دالة digest() من pgcrypto تعيش هناك في Supabase
 create or replace function restore_profile(p_id text) returns jsonb
-language plpgsql security definer set search_path=public as $$
+language plpgsql security definer set search_path=public, extensions as $$
 declare h text; old uuid; d jsonb; me uuid:=auth.uid();
 begin
   if me is null then raise exception 'auth'; end if;

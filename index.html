@@ -1,10 +1,16 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" translate="no">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>قنطرة · Qantara</title>
 <meta name="theme-color" content="#0d0b1a">
+<meta name="color-scheme" content="dark">
+<meta name="google" content="notranslate">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<link rel="preconnect" href="https://sworzhhwjfoouqvnvxad.supabase.co" crossorigin>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -16,13 +22,14 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<noscript><p style="padding:24px;color:#fff;text-align:center">تحتاج تفعيل JavaScript لتشغيل اللعبة.</p></noscript>
 <section id="scrStart" class="screen">
   <div class="scroll">
-    <h1>قنطرة<br><small style="font-size:.45em;letter-spacing:.15em">QANTARA</small></h1>
+    <h1>قنطرة<br><small style="font-size:.45em;letter-spacing:.15em" translate="no">QANTARA</small></h1>
     <div class="panel narrow">
       <h2>أصدر هويتك في اللعبة</h2>
       <p class="sub">بدون بريد ولا كلمة مرور. بياناتك تبقى في جهازك.</p>
-      <label>اسمك<input id="inName" type="text" maxlength="16" placeholder="اكتب أي اسم" autocomplete="off"></label>
+      <label>اسمك<input id="inName" type="text" maxlength="16" name="player" placeholder="اكتب أي اسم…" autocomplete="off" spellcheck="false"></label>
       <label>دولتك<select id="inCountry"></select></label>
       <div class="row"><button class="btn green big" id="btnCreate">أصدر الهوية</button><button class="btn" data-act="import">استيراد هوية</button></div>
     </div>
@@ -34,26 +41,27 @@
   <div id="top"></div>
   <div id="tutBar"></div>
   <div id="village">
-    <canvas id="vcv" aria-label="خريطة القرية"></canvas>
+    <canvas id="vcv" role="img" aria-label="خريطة القرية"></canvas>
     <div class="overlay tr"><button class="btn" id="vView">👁 منظور أول</button><button class="btn" data-act="log">📜 <span id="logDot"></span></button></div>
     <div class="overlay tl"><span class="chip" id="vShield"></span></div>
     <div class="overlay bl2"><button class="btn gold" id="vEdit" data-act="edit">✏️ تعديل القرية</button><button class="btn" data-act="collectAll">🪙 جمع الكل</button><button class="btn" data-act="zin" aria-label="تكبير">＋</button><button class="btn" data-act="zout" aria-label="تصغير">－</button></div>
     <div id="vTools" class="overlay tools"><button class="btn green" data-act="build">➕ بناء</button><button class="btn" data-act="tool" data-t="wall">🧱 أسوار</button><button class="btn" data-act="tool" data-t="erase">🧹 إزالة</button></div>
+    <div id="vOrd" style="display:none;position:absolute;top:56px;left:8px;z-index:5"><button class="btn gold" data-act="vorders">📣 الأوامر</button></div>
     <div id="vInfo" class="panel"></div>
     <div class="pad" id="vPad"></div>
   </div>
   <div id="room">
-    <canvas id="rcv" aria-label="داخل المبنى"></canvas>
+    <canvas id="rcv" role="img" aria-label="داخل المبنى"></canvas>
     <div class="overlay tr"><button class="btn red" data-act="leave">🚪 خروج</button></div>
-    <div class="overlay tl"><span class="chip" id="rTitle"></span><span class="chip" id="rComfort"></span></div>
-    <div class="overlay bl2"><button class="btn blue" id="rView" data-act="rview">👁</button><button class="btn gold" id="rEdit" data-act="redit">🛋️ تأثيث</button></div>
+    <div class="overlay tl"><span class="chip" id="rTitle"></span><span class="chip" id="rComfort"></span><span class="chip" id="rQueue"></span></div>
+    <div class="overlay bl2"><button class="btn blue" id="rView" data-act="rview" aria-label="تبديل المنظور">👁</button><button class="btn gold" id="rEdit" data-act="redit">🛋️ تأثيث</button><button class="btn red" id="rOrd" data-act="rorders" style="display:none">📣 الأوامر</button><button class="btn green" id="rTr" data-act="rtroops" style="display:none">👥 الجنود</button></div>
     <div id="rTools" class="overlay tools"><button class="btn green" data-act="rshop">➕ شراء أثاث</button></div>
     <div id="rSel" class="overlay tools2"><span class="chip" id="rSelName"></span><button class="btn" data-act="rinteract">تجربة</button><button class="btn red" data-act="rsell">بيع</button></div>
     <div id="remote"><b id="rName"></b><div class="row"><button class="btn" data-act="tvprev">◀ السابقة</button><button class="btn" data-act="tvnext">التالية ▶</button><button class="btn red" data-act="tvoff">⏻ إغلاق</button></div></div>
     <div class="pad" id="rPad"></div>
   </div>
   <div class="scroll" id="view"></div>
-  <nav id="nav">
+  <nav id="nav" aria-label="التنقل الرئيسي">
     <button class="btn" data-tab="city">🏰 القرية</button>
     <button class="btn" data-tab="play">⚔️ العب</button>
     <button class="btn" data-tab="army">🪖 الجيش</button>
@@ -63,9 +71,9 @@
 </section>
 
 <section id="race" class="full">
-  <canvas id="game"></canvas>
+  <canvas id="game" role="img" aria-label="ساحة السباق"></canvas>
   <div class="hud" id="hudTop">
-    <div class="grp"><button class="btn" id="btnQuit">✕</button><span class="chip" id="hTime"></span></div>
+    <div class="grp"><button class="btn" id="btnQuit" aria-label="خروج">✕</button><span class="chip" id="hTime"></span></div>
     <div class="grp"><span class="chip" id="hMat"></span><span class="chip" id="hGold"></span></div>
   </div>
   <div id="progress"><b id="pRival"></b><b id="pMe"></b></div>
@@ -78,9 +86,9 @@
 </section>
 
 <section id="arena" class="full">
-  <canvas id="acv"></canvas>
+  <canvas id="acv" role="img" aria-label="ساحة القتال"></canvas>
   <div class="hud" id="aTop">
-    <div class="grp"><button class="btn" id="aQuit">✕</button><span class="chip" id="aStat"></span></div>
+    <div class="grp"><button class="btn" id="aQuit" aria-label="خروج">✕</button><span class="chip" id="aStat"></span></div>
     <div class="grp"><span class="chip" id="aInfo"></span></div>
   </div>
   <div id="aBanner" class="banner"></div>
@@ -89,9 +97,9 @@
   <div class="actions" id="aActions"></div>
 </section>
 
-<section id="meal" class="full"><canvas id="mcv"></canvas><div class="hud" id="mTop"><div class="grp"><span class="chip" id="mStat"></span></div></div><div id="mBanner" class="banner"></div><div id="mActions"></div></section>
-<div id="modal"><div class="panel" id="modalBox"></div></div>
-<div id="toast"></div>
+<section id="meal" class="full"><canvas id="mcv" role="img" aria-label="مشهد الضيافة"></canvas><div class="hud" id="mTop"><div class="grp"><span class="chip" id="mStat"></span></div></div><div id="mBanner" class="banner"></div><div id="mActions"></div></section>
+<div id="modal"><div class="panel" id="modalBox" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" defer></script>
@@ -114,6 +122,8 @@
 <script src="js/duel.js"></script>
 <script src="js/net.js"></script>
 <script src="js/cloud.js"></script>
+<script src="js/friends.js"></script>
+<script src="js/trainers.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -20,7 +20,7 @@ function render(){
 function showStart(){stopAll();$('scrStart').classList.add('on');$('scrMain').classList.remove('on')}
 function showMain(t){tab=t||tab;stopAll();$('scrStart').classList.remove('on');$('scrMain').classList.add('on');render()}
 const ACTIONS={
-  ...VACT,...TUTACT,...ROOMACT,...SOCACT,
+  ...VACT,...TUTACT,...ROOMACT,...SOCACT,...FRACT,...TRACT,
   import:importModal,savecode:saveCode,copyid:copyId,export:exportSave,
   mute:()=>{S.mute=!S.mute;save();topBar()},
   buy:d=>buy(d.k),skin:d=>chooseSkin(d.k),shoptab:d=>{shopTab=d.k;render()},moretab:d=>{moreTab=d.k;render()},
@@ -45,7 +45,11 @@ document.addEventListener('click',e=>{
   if(el.dataset.tab)showMain(el.dataset.tab);else if(ACTIONS[el.dataset.act])ACTIONS[el.dataset.act](el.dataset);
 });
 addEventListener('keydown',e=>{
-  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||$('modal').classList.contains('on'))return;
+  if(e.code==='Escape'&&$('modal').classList.contains('on')){
+    const cancel=[...$('modalBox').querySelectorAll('.row button')].reverse().find(b=>b.className.trim()==='btn');
+    if(cancel){cancel.click();return}
+  }
+  if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||$('modal').classList.contains('on'))return;
   keys[e.code]=true;
   if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();
   if(e.code==='KeyV'&&!e.repeat){if(arena)toggleArenaView();else if(village)toggleVillageView()}
@@ -107,3 +111,5 @@ setInterval(()=>{if(S&&!document.hidden)save()},20000);
 requestAnimationFrame(loop);
 /* PWA: تسجيل عامل الخدمة (يعمل على https أو localhost فقط) */
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){addEventListener('load',()=>navigator.serviceWorker.register('service-worker.js').catch(()=>{}))}
+/* وصف نصي لأزرار الرموز التي تُنشأ ديناميكياً (يُجمَّع كل نصف ثانية كي لا يثقل اللعب) */
+{let t=0;new MutationObserver(()=>{if(!t)t=setTimeout(()=>{t=0;a11yFix()},500)}).observe(document.body,{childList:true,subtree:true});a11yFix()}

@@ -26,15 +26,18 @@ function viewPlay(){
   ${card('👹 مواجهة الزعيم','5 زعماء بأنماط هجوم مختلفة وكل جولة زعيم جديد.',`<button class="btn red big" data-act="boss">قاتل</button>`)}
   ${card('🕵️ المطاردة','اجمع العملات واهرب من الحراس. كل جولة خريطة جديدة.',`<button class="btn gold big" data-act="heist">تسلّل</button>`)}
   ${card('🧩 غرفة الألغاز','5 أبواب بألغاز غريبة: أحاجٍ، ذاكرة، أضواء، موازين.',`<button class="btn blue big" data-act="puzzle">ادخل</button>`)}
-  ${card('🏁 سباق الجسور','ارسم الجسور واستأجر العمال واقصف الخصم',diff('solo'))}
   ${card('🛡️ حصار البوابة','صد خمس موجات من المهاجمين',`<button class="btn red big" data-act="siege">دافع</button>`)}
-  ${card('💥 مبارزة المدافع','اسحب وأفلت. أرض تتفجر ورياح',diff('duel'))}
   ${card('🚪 اقتحام القلعة','منظور أول: اجمع 3 صناديق واهرب',`<button class="btn blue big" data-act="breach">اقتحم</button>`)}
   </div>
-  <div class="panel wide card"><h2>👥 أونلاين برقم الغرفة</h2><p class="sub">لا خادم مركزي: تلعب مع صديق برقم الغرفة. لا لاعبين حقيقيين عشوائيين بعد، والمباراة السريعة تقابلك بخصم آلي إن لم تجد أحداً.</p>
-    <select id="roomMode"><option value="versus">سباق تنافسي</option><option value="coop">سباق تعاوني</option><option value="duel">مبارزة مدافع</option><option value="raid">صديقي يغير على قريتي</option></select>
+  <div class="panel wide card"><h2>🤖 العب ضد الكمبيوتر</h2><p class="sub">ما تحتاج لاعباً ثانياً: اختر اللعبة والمستوى.</p>
+    <b>🏁 سباق الجسور</b><small class="sub">ارسم الجسور واستأجر العمال واقصف الخصم</small>${diff('solo')}
+    <b>💥 مبارزة المدافع</b><small class="sub">اسحب وأفلت. أرض تتفجر ورياح</small>${diff('duel')}
+    <button class="btn red" data-act="quick">⚡ مباراة سريعة (لاعب حقيقي إن وُجد وإلا كمبيوتر)</button></div>
+  <div class="panel wide card"><h2>👥 العب مع صديق أونلاين</h2><p class="sub">أضف أخاك أو صديقك بهويته، وإذا كان متصلاً تدعوه للعب بضغطة. أو العب برقم الغرفة مباشرة.</p>
+    <button class="btn green big" data-act="frgo">👥 أصدقائي ودعواتي</button>
+    <select id="roomMode" aria-label="نوع اللعب"><option value="versus">سباق تنافسي</option><option value="coop">سباق تعاوني</option><option value="duel">مبارزة مدافع</option><option value="raid">صديقي يغير على قريتي</option></select>
     <div class="row"><button class="btn blue" data-act="host">أنشئ غرفة</button><button class="btn red" data-act="quick">مباراة سريعة</button></div>
-    <input id="roomCode" type="text" maxlength="5" placeholder="رقم الغرفة" inputmode="numeric" class="ltr" style="text-align:center;max-width:220px">
+    <input id="roomCode" name="room" type="text" maxlength="5" placeholder="رقم الغرفة…" inputmode="numeric" pattern="[0-9]*" autocomplete="off" spellcheck="false" aria-label="رقم الغرفة" class="ltr" style="text-align:center;max-width:220px">
     <button class="btn gold" data-act="join">انضم للغرفة</button></div>
   <div class="panel wide"><h2>التحكم</h2><p>الحركة: WASD أو الأسهم أو الأزرار. ضربة: مسافة أو J. ضربة خاصة: K. تبديل السلاح: Q. المنظور (الحصار والاقتحام): V. في الغارة: اختر بطاقة جندي ثم المس حافة الخريطة لنشره.</p></div>`;
 }
@@ -48,26 +51,21 @@ function viewArmy(){
   <div class="row">${S.weapons.map(w=>`<button class="btn ${S.wp===w?'sel':''}" data-act="setwp" data-w="${w}">${WP[w].ic} ${WP[w].n}</button>`).join('')}</div>
   <small class="sub">ضربة أساسية: ${esc(WP[S.wp].p.k==='melee'?'قريبة':WP[S.wp].p.k==='shot'?'رمي':'قذف')} · خاصة: ${WP[S.wp].a?WP[S.wp].a.n:'—'}</small>`;
   const troops=TROOP_ORDER.map(t=>{
-    const T=TROOPS[t],lv=S.troopLv[t],open=T.un<=bl,n=S.army[t]||0,tc=troopCost(t,lv),uc=troopUp(t,lv),capd=lv>=Math.min(troopMax(t),bl);
+    const T=TROOPS[t],lv=S.troopLv[t],open=T.un<=bl,n=S.army[t]||0,tc=TR.cost(t,lv),uc=troopUp(t,lv),capd=lv>=Math.min(troopMax(t),bl);
     return`<div class="panel card tcard ${open?'':'locked'}">${imgOf(troopSprites(t,lv)[0],3)}<b>${T.n}</b><small>${WP[T.wp].ic} م${lv}/${troopMax(t)} · ❤️${Math.round(T.hp*pw(lv))} · سكن ${T.hous}</small><small>${T.el?EL_NAME[T.el]+' · ':''}${T.ab||''}</small>
-    ${open?`<div>العدد: <b>${n}</b></div><div class="row"><button class="btn green" data-act="train" data-t="${t}" data-n="1">+1 ${costHtml(tc)}</button><button class="btn" data-act="train" data-t="${t}" data-n="5">+5</button></div>
+    ${open?`<div>العدد: <b>${n}</b> <small>· ⏱ ${S.tut.done?fmtT(TR.unitSec(t)):'فوري'}</small></div><div class="row"><button class="btn green" data-act="train" data-t="${t}" data-n="1">+1 ${costHtml(tc)}</button><button class="btn" data-act="train" data-t="${t}" data-n="5">+5</button></div>
+    ${n>0?`<button class="btn" data-act="trdismiss" data-t="${t}" aria-label="تسريح ${T.n}">🗑 تسريح واحد</button>`:''}
     <button class="btn gold" data-act="tup" data-t="${t}" ${capd?'disabled':''}>${capd?(lv>=troopMax(t)?'أقصى مستوى':'ارفع الثكنة'):'طوّر '+costHtml(uc)}</button>`:`<small>🔒 ثكنة مستوى ${T.un}</small>`}</div>`;
   }).join('');
   return`<h2>🪖 الجيش</h2>
   ${labHtml}
+  ${TR.qHtml()}
+  ${TR.armyPanel()}
   ${sec('البطل',hero)}
   <div class="panel wide"><h2>المعسكرات</h2><div class="bar big"><i style="width:${cap?Math.min(100,used/cap*100):0}%"></i><span class="ltr">${used} / ${cap}</span></div>${cap?'':'<p class="sub">ابنِ معسكراً لتتسع للجنود</p>'}<small class="sub">ثكنتك مستوى ${bl}: تحدد أقصى مستوى للجنود وأنواعهم</small></div>
   <div class="grid">${troops}</div>`;
 }
-function trainTroop(t,n){
-  const T=TROOPS[t];let done=0;
-  for(let i=0;i<n;i++){
-    if(armyUsed()+T.hous>capacity()){if(!done)toast('المعسكرات ممتلئة');break}
-    if(!spend(troopCost(t,S.troopLv[t]),done>0))break;
-    S.army[t]=(S.army[t]||0)+1;done++;
-  }
-  if(done){Sfx.play('build');track('train',done);save();if(typeof tutAdvance==='function')tutAdvance('train');showMain('army')}
-}
+function trainTroop(t,n){TR.enqueue(t,n)}
 /* المختبر: ترقية واحدة في وقت واحد، تُحفظ بوقت الانتهاء وتكمل حتى لو أغلقت الصفحة */
 function startLab(k,id){
   if(S.lab){toast('المختبر مشغول بترقية أخرى');Sfx.play('error');return false}
@@ -194,7 +192,7 @@ function claimDaily(){
   applyReward(g);if(S.streak%5===0){S.chests.push('silver')}save();Sfx.play('chest');burst('🎁',12);showMain('more');toast('هدية اليوم: '+costHtml(g).replace(/<[^>]*>/g,''));
 }
 function viewMore(){
-  const tabs=[['missions','📋 مهام'],['chests','🎁 صناديق'],['board','🏆 تصنيف'],['id','🪪 هويتي']];
+  const tabs=[['missions','📋 مهام'],['chests','🎁 صناديق'],['board','🏆 تصنيف'],['friends','👥 أصدقاء'],['trainers','👨‍🏫 مدربون'],['id','🪪 هويتي']];
   let body='';
   if(moreTab==='missions'){
     const can=Math.floor(S.daily/864e5)<todayNum();
@@ -202,6 +200,10 @@ function viewMore(){
     missions().map((m,i)=>{const p=Math.min(m.n,S.mis.prog[m.k]||0),done=p>=m.n;return`<div class="panel wide mis"><b>${m.t}</b><div class="bar"><i style="width:${p/m.n*100}%"></i><span>${fmt(p)}/${fmt(m.n)}</span></div><span>${costHtml(m.r)}</span><button class="btn ${done&&!S.mis.claimed[i]?'gold':''}" data-act="claimm" data-i="${i}" ${done&&!S.mis.claimed[i]?'':'disabled'}>${S.mis.claimed[i]?'✔':'استلم'}</button></div>`}).join('');
   }else if(moreTab==='chests'){
     body=S.chests.length?`<div class="grid">${S.chests.map((k,i)=>`<div class="panel card"><div style="font-size:2.4rem">${CHESTS[k].ic}</div><b>${CHESTS[k].n}</b><button class="btn gold" data-act="openchest" data-i="${i}">افتح</button></div>`).join('')}</div>`:'<p class="sub">لا صناديق. اربح الغارات والنجوم الثلاث أو اشترِ من المتجر.</p>';
+  }else if(moreTab==='trainers'){
+    body=TR.html();
+  }else if(moreTab==='friends'){
+    body=FR.html();
   }else if(moreTab==='board'){
     let rows=[...BOTS.map(([name,cc,score],i)=>({name,cc,score,id:`ID-${1100+i*731}-${country(cc)[1]}`,bot:true})),...S.friends,{name:S.name,cc:S.cc,id:pubId(S.id),score:S.score,me:true}];
     if(boardLocal)rows=rows.filter(r=>r.cc===S.cc);rows.sort((a,b)=>b.score-a.score);

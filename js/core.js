@@ -9,6 +9,8 @@ const CONFIG={
   // روابط دفع اختيارية لكل حزمة. عند تركها فارغة يعمل المتجر كمحاكاة بلا أي خصم.
   // موقع ثابت لا يستطيع التحقق من الدفع، لذلك لا تُضاف المشتريات تلقائياً عند استخدام رابط.
   PAY_LINKS:{g1:'',g2:'',gem1:'',gem2:'',sh2:'',sh8:'',starter:''},
+  /* false = تظهر قرية الخصم فوراً (قرى مولّدة). true عند الإطلاق: مؤقت بحث عن لاعب حقيقي ثم قرية مولّدة إن لم يوجد أحد */
+  LIVE_SEARCH:false,
   ROOM_PREFIX:'bsr2d-v3-',SAVE_KEY:'bsr2d_save_v3',OLD_KEY:'bsr2d_save_v1'
 };
 const COUNTRIES=[['SA','KSA','السعودية'],['AE','UAE','الإمارات'],['KW','KWT','الكويت'],['QA','QAT','قطر'],['BH','BHR','البحرين'],['OM','OMN','عُمان'],['YE','YEM','اليمن'],['IQ','IRQ','العراق'],['JO','JOR','الأردن'],['PS','PSE','فلسطين'],['LB','LBN','لبنان'],['SY','SYR','سوريا'],['EG','EGY','مصر'],['SD','SDN','السودان'],['LY','LBY','ليبيا'],['TN','TUN','تونس'],['DZ','DZA','الجزائر'],['MA','MAR','المغرب'],['MR','MRT','موريتانيا'],['SO','SOM','الصومال'],['DJ','DJI','جيبوتي'],['KM','COM','جزر القمر'],['TR','TUR','تركيا'],['PK','PAK','باكستان'],['ID','IDN','إندونيسيا'],['MY','MYS','ماليزيا'],['IN','IND','الهند'],['US','USA','أمريكا'],['GB','GBR','بريطانيا'],['FR','FRA','فرنسا'],['DE','DEU','ألمانيا'],['JP','JPN','اليابان'],['BR','BRA','البرازيل']];
@@ -145,7 +147,7 @@ function sanitizeSave(o){
     gold:Math.floor(num(o.gold,0,1e12)),iron:Math.floor(num(o.iron,0,1e12)),gems:Math.floor(num(o.gems,0,1e7)),
     xp:Math.floor(num(o.xp,0,1e10)),score:Math.floor(num(o.score,0,1e7)),wins:Math.floor(num(o.wins,0,1e7)),races:Math.floor(num(o.races,0,1e7)),
     items,rlog:Array.isArray(o.rlog)?o.rlog.slice(-20).map(t=>num(t,0,Date.now()+1e4,0)):[],lab:(o.lab&&typeof o.lab==='object'&&(o.lab.k==='h'||TROOPS[o.lab.id]))?{k:o.lab.k==='h'?'h':'t',id:o.lab.k==='h'?'hero':o.lab.id,end:num(o.lab.end,0,Date.now()+864e5*8,0),total:num(o.lab.total,1,UP_MAX*1000,1000),to:Math.floor(num(o.lab.to,2,MAXLV,2))}:null,look:cleanLook(o.look),own,weapons:wps,wp:wps.includes(o.wp)?o.wp:'pistol',heroLv:Math.floor(num(o.heroLv,1,MAXLV,1)),
-    army,troopLv,pilot:o.pilot==='hero'||TROOPS[o.pilot]?o.pilot:'hero',
+    army,troopLv,tr:cleanTr(o.tr),trq:cleanTrq(o.trq),pilot:o.pilot==='hero'||TROOPS[o.pilot]?o.pilot:'hero',
     tut:{step:Math.floor(num(o.tut&&o.tut.step,0,99,0)),done:!!(o.tut&&o.tut.done)},exported:!!o.exported,
     mis:{day:Math.floor(num(mis.day,0,1e6,0)),prog:cleanCounts(mis.prog,['raid','win','build','train','mini','loot','star'],1e7),claimed:cleanCounts(mis.claimed,['0','1','2'],1)},
     daily:num(o.daily,0,now,0),streak:Math.floor(num(o.streak,0,365,0)),
@@ -219,7 +221,7 @@ function importSave(file){
 }
 function importModal(){
   modal(`<h2>استيراد هوية</h2><div style="width:100%;line-height:1.7">الصق <b>كود الهوية الكامل</b> (ID-1234-KSA-0123456789AB) لاسترجاعه من السحابة، أو نص الحفظ، أو اختر ملف <b>.json</b></div>
-  <textarea id="impTxt" rows="4" dir="ltr" spellcheck="false" placeholder="ID-1234-KSA-0123456789AB" style="width:100%;font-family:monospace"></textarea>
+  <textarea id="impTxt" rows="4" dir="ltr" spellcheck="false" autocomplete="off" aria-label="هويتك الكاملة أو كود الحفظ" placeholder="ID-1234-KSA-0123456789AB…" style="width:100%;font-family:monospace"></textarea>
   <label class="btn blue" style="cursor:pointer">📁 اختيار ملف .json<input type="file" id="impFile" accept=".json,application/json" style="display:none"></label>`,
   [['✔ استرجاع','green',()=>importText($('impTxt').value)],['إلغاء','',closeModal]]);
   const f=$('impFile');if(f)f.onchange=()=>{if(f.files[0]){importSave(f.files[0]);f.value=''}};
@@ -238,7 +240,7 @@ const bcount=t=>S.items.filter(i=>i.t===t).length;
 const builders=()=>S.items.filter(i=>i.t==='hut'&&i.lv>=1).length;
 const busy=()=>S.items.filter(i=>i.up).length;
 const capacity=()=>S.items.filter(i=>i.t==='camp'&&i.lv>=1).reduce((a,i)=>a+campCap(i.lv),0);
-const armyUsed=()=>TROOP_IDS.reduce((a,t)=>a+(S.army[t]||0)*TROOPS[t].hous,0);
+const armyUsed=()=>TROOP_IDS.reduce((a,t)=>a+(S.army[t]||0)*TROOPS[t].hous,0)+(S.trq||[]).reduce((a,u)=>a+(TROOPS[u.t]?TROOPS[u.t].hous:0),0);
 const wallLvMax=()=>Math.max(1,blv('wall')||1);
 function canAfford(c){return(!c.gold||S.gold>=c.gold)&&(!c.iron||S.iron>=c.iron)&&(!c.gems||S.gems>=c.gems)}
 function spend(c,quiet){
@@ -287,8 +289,17 @@ function modal(html,buttons=[]){
   const row=document.createElement('div');row.className='row';
   for(const[label,cls,fn]of buttons){const b=document.createElement('button');b.className='btn '+cls;b.textContent=label;b.onclick=()=>{Sfx.play('click');fn()};row.appendChild(b)}
   if(buttons.length)box.appendChild(row);$('modal').classList.add('on');keys={};
+  try{box.scrollTop=0;box.focus({preventScroll:true})}catch(e){}
 }
 function closeModal(){$('modal').classList.remove('on')}
+/* وصولية: أزرار الرموز فقط تحصل على وصف نصي لقارئ الشاشة */
+const GLYPH_LABEL={'✕':'خروج','＋':'تكبير','－':'تصغير','👁':'تبديل المنظور','🔍':'نظرة عامة','↺':'إعادة / دوران لليسار','↻':'دوران لليمين','◀':'السابق','▶':'التالي','▲':'أعلى','▼':'أسفل','🔊':'الصوت','🔇':'الصوت','⏻':'إغلاق'};
+function a11yFix(){
+  document.querySelectorAll('button:not([aria-label])').forEach(b=>{
+    const t=b.textContent.trim();
+    if(t.length&&t.length<=3&&GLYPH_LABEL[t.replace(/\uFE0F/g,'')])b.setAttribute('aria-label',GLYPH_LABEL[t.replace(/\uFE0F/g,'')]);
+  });
+}
 function burst(icon,count=14){
   for(let i=0;i<count;i++){
     const d=document.createElement('div');d.className='fx';d.textContent=icon;d.style.left='50%';d.style.top='55%';document.body.appendChild(d);

@@ -60,6 +60,10 @@ function paintPerson(x,L,o){
   else if(face==='shades'){P(4,4,7,2,'#111');P(4,6,1,1,'#111');P(10,6,1,1,'#111')}
   else if(face==='mustache')P(5,6,5,1,hc);
   else if(face==='beard'){P(4,7,7,3,hc);P(6,7,3,1,skd)}
+  else if(face==='handlebar'){P(3,6,9,1,hc);P(2,5,1,2,hc);P(12,5,1,2,hc);P(1,4,1,2,hc);P(13,4,1,2,hc)}   // شنب طويل ملتوي
+  else if(face==='walrus'){P(4,6,7,2,hc);P(3,7,1,2,hc);P(11,7,1,2,hc)}                                    // شنب كثيف
+  else if(face==='bigbeard'){P(4,6,7,1,hc);P(3,7,9,4,hc);P(4,11,7,2,hc);P(6,7,3,1,skd)}                    // لحية طويلة
+  else if(face==='goatee'){P(5,6,5,1,hc);P(6,8,3,3,hc)}
   // الشعر
   const hs=(a,b,w,h)=>P(a,b,w,h,hc);
   switch(hairF){

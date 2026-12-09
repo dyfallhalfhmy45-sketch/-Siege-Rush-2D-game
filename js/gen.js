@@ -8,8 +8,16 @@ const ARCH={
   pillars:{n:'قرية الأعمدة',minT:3,diff:2,desc:'أعمدة متناثرة تحجب الرؤية',names:['غابة الأعمدة','أطلال الصخر','قرية الحجارة']},
   fortress:{n:'الحصن المنيع',minT:5,diff:4,desc:'سوران وبوابتان متعاكستان',names:['حصن الرمال','قلعة الأسد','حصن النسر']},
   spiral:{n:'متاهة الحلزون',minT:6,diff:4,desc:'حلقات أسوار ببوابات متبدلة تلف حول القصر',names:['حلزون الظلام','دوامة الرمل','لفة الأفعى']},
+  oasis:{n:'واحة الأشجار',minT:1,diff:1,tip:'الأشجار تحجب الرؤية وتبطّئ المهاجم. وزّع الأكواخ حول القصر.',desc:'أشجار كثيفة حول القصر ودفاعات مخبّأة بينها',names:['واحة الظل','بستان الرمان','نخيل الهدوء']},
+  horseshoe:{n:'حدوة الحصان',minT:3,diff:3,tip:'افتح جهة واحدة فقط وركّز المدافع عند المدخل: الكل يمرّ من نفس المكان.',desc:'سور على شكل حدوة بمدخل واحد تحرسه المدافع',names:['حدوة الريح','قوس الصقر','هلال الدفاع']},
+  twin:{n:'القلعتان التوأم',minT:4,diff:3,tip:'ضع القصر في قلعة والمناجم في الأخرى: المهاجم لا يعرف أيهما الأهم.',desc:'قلعتان يفصلهما جدار، وفي إحداهما القصر الحقيقي',names:['التوأمان','قلعتا الشرق','الأخوان']},
+  diamond:{n:'قرية الماسة',minT:4,diff:4,tip:'الأسوار المائلة تطيل مسار الجنود. اترك زوايا الخارج للفخاخ.',desc:'أسوار على شكل معيّن ومدخل واحد في الأسفل',names:['ماسة الصحراء','معين الذهب','قرية الألماس']},
+  moat:{n:'الخندق المميت',minT:5,diff:4,tip:'حلقة فخاخ بين سورين: اللي يعبر السور الأول يقع في الفخ قبل الثاني.',desc:'حلقة فخاخ كاملة بين سورين',names:['خندق الجن','حصن الفخاخ','دائرة الموت']},
   maze:{n:'المتاهة الكبرى',minT:7,diff:5,desc:'ممرات ضيقة وفخاخ مخفية في كل زاوية',names:['متاهة الفراعنة','دهاليز الظلام','متاهة الجن']}
 };
+const _TIPS={open:'قرية مفتوحة سهلة الاختراق: ابدأ بها ثم أضف أسواراً حول القصر.',islands:'اعزل كل مبنى مهم بجزيرة سور خاصة به.',trapgarden:'أخفِ الفخاخ بين المباني: العدو لا يراها بلا عدسة.',cross:'قسّم القرية لأرباع: المهاجم يضطر لاختراق جدار بعد جدار.',pillars:'أعمدة السور المتناثرة تكسر خط رؤية المدافع والمهاجم.',fortress:'سوران وبوابتان متعاكستان: ضع المدافع بين السورين.',spiral:'ضع بوابة كل حلقة في الجهة المعاكسة للتي قبلها.',maze:'الممرات الضيقة تجبر الجنود على الطابور: ضع الفخاخ في الزوايا.',live:'قرية لاعب حقيقي. تعلّم من تصميمه!'};
+for(const k in _TIPS)if(ARCH[k]&&!ARCH[k].tip)ARCH[k].tip=_TIPS[k];
+ARCH.live={n:'قرية لاعب حقيقي',minT:999,diff:3,tip:_TIPS.live,desc:'تصميم صنعه لاعب حقيقي. اقرأ دفاعاته جيداً!',names:['قرية لاعب']};
 const VNAMES=['أبو سلمان','سالم','خالد','نورة','عبدالله','ريم','فهد','منى','ماجد','لمى','تركي','هيفاء'];
 function archFor(T,rnd){const ok=Object.keys(ARCH).filter(k=>ARCH[k].minT<=T);return ok[(rnd()*ok.length)|0]}
 
@@ -101,6 +109,32 @@ function genVillage(seed,T,arch){
       for(let i=0;i<16;i++){const x=1+R(IW-3),y=1+R(IH-3);if(free(x,y,2,2)){wall(x,y);wall(x+1,y);wall(x,y+1);wall(x+1,y+1)}}
       furnish([all],{...eco(1),...defs(1)});scatter('tree',3,0,0,IW-1,IH-1);
       traps(all,{bomb:3,spike:3,spring:2});
+      break}
+    case'oasis':{
+      hallAt(13,10);
+      for(let i=0;i<26;i++){const a=i/26*Math.PI*2,x=Math.round(14+Math.cos(a)*(6+R(3))),y=Math.round(11+Math.sin(a)*(4+R(3)));put('tree',x,y)}
+      furnish([all],{...eco(1),...defs(.6)});traps(all,{bomb:2,spike:2,spring:1});
+      break}
+    case'horseshoe':{
+      hline(5,24,4);vline(4,17,5);vline(4,17,24);hline(5,10,17);hline(19,24,17);
+      hallAt(13,8);put('cannon',11,16);put('cannon',18,16);
+      furnish([[6,5,23,15]],{...eco(1),...defs(1,1)});furnish([[0,19,IW-1,IH-1]],{hut:cnt('hut'),camp:1});
+      traps([10,18,19,22],{bomb:4,spike:3,spring:2,freeze:1});
+      break}
+    case'twin':{
+      vline(1,22,14,[10,11,12]);ring(2,3,12,19,[[12,10],[12,11]]);ring(16,3,27,19,[[16,10],[16,11]]);
+      hallAt(20,9);furnish([[17,4,26,18]],{...defs(1.2,1)});furnish([[3,4,11,18]],{...eco(2)});
+      furnish([[3,4,11,18]],{cannon:1,archer:1});traps(all,{bomb:3,spike:2,spring:1,freeze:1});
+      break}
+    case'diamond':{
+      for(let y=2;y<=20;y++){const dx=Math.round(10*(1-Math.abs(y-11)/9));if(y>=19&&Math.abs(dx)<2)continue;wall(14-dx,y);wall(15+dx,y)}
+      hallAt(13,10);furnish([[8,8,21,15]],{...defs(1.1,1),...eco(1)});furnish([[0,0,IW-1,3],[0,20,IW-1,IH-1]],{hut:cnt('hut'),camp:1});
+      traps([1,1,6,6],{bomb:2,spike:2});traps([23,1,28,6],{bomb:2,spike:2});traps([12,19,17,21],{bomb:3,spring:2,freeze:1});
+      break}
+    case'moat':{
+      ring(2,2,27,21,[[14,21]]);ring(8,6,21,16,[[14,16]]);hallAt(13,9);
+      traps([3,3,26,5],{spike:5,bomb:3});traps([3,18,26,20],{spike:5,bomb:3});traps([3,6,7,17],{spike:3,spring:2});traps([22,6,26,17],{spike:3,freeze:2});
+      furnish([[9,7,20,15]],{...defs(1,1)});furnish([[3,6,7,17],[22,6,26,17]],{...eco(1)});
       break}
     case'trapgarden':{
       hallAt(13,10);

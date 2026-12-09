@@ -13,7 +13,11 @@ Deno.serve(async (req) => {
   if (!Deno.env.get("GUMROAD_PING_KEY") || key !== Deno.env.get("GUMROAD_PING_KEY")) return new Response("forbidden", { status: 401 });
 
   const f = new URLSearchParams(await req.text());
-  if (f.get("seller_id") !== Deno.env.get("GUMROAD_SELLER_ID")) return new Response("seller", { status: 403 });
+  const gotSeller = (f.get("seller_id") ?? "").trim();
+  const wantSeller = (Deno.env.get("GUMROAD_SELLER_ID") ?? "").trim();
+  if (!wantSeller || gotSeller !== wantSeller) {
+    return new Response("seller", { status: 403 });
+  }
   if (f.get("refunded") === "true" || f.get("test") === "true" && Deno.env.get("ALLOW_TEST") !== "1") return new Response("ignored", { status: 200 });
 
   const saleId = f.get("sale_id") ?? "";
