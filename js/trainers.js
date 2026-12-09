@@ -46,18 +46,29 @@ const ACT={
   map:['🗺️','يدرس الخريطة'],polish:['✨','يلمّع سلاحه'],rest:['😴','يرتاح'],watch:['📺','يتفرج على التلفزيون'],
   zen:['🧘','يتأمل ويهدأ'],salute:['🫡','يتدرب على التحية'],stand:['🫡','واقف في الصف']
 };
-const ACT_NEAR={hit:['dummy'],lift:['weights'],aim:['rack','dummy'],map:['maptable'],polish:['anvil','rack'],rest:['bunk','cot','carpet'],watch:['tv']};
+const ACT_NEAR={hit:['dummy'],lift:['weights'],aim:['rack','dummy'],map:['maptable'],polish:['anvil','rack'],rest:['bunk','cot','carpet'],watch:['tv','bigtv']};
 const ACT_POOL={melee:['hit','lift','push','spar','guard'],ranged:['aim','stretch','polish','run'],mage:['zen','map','stretch'],quick:['run','push','spar','stretch'],blast:['guard','run','polish']};
 const WP_GRP={sword:'melee',club:'melee',fists:'melee',hammer:'melee',axe:'melee',spear:'melee',katana:'melee',flail:'melee',trident:'melee',scythe:'melee',banner:'melee',
   bow:'ranged',crossbow:'ranged',pistol:'ranged',rocket:'ranged',laser:'ranged',stone:'ranged',breath:'ranged',staff:'mage',wand:'mage',spark:'mage',whip:'quick',daggers:'quick',shuriken:'quick',claw:'quick',bomb:'blast',keg:'blast'};
 const MOODS=['😠','😟','😐','🙂','😄'],MOOD_N=['غاضب','متضايق','عادي','مرتاح','في قمة السعادة'];
 const NEED_CATS=[
   {k:'sleep',w:3,txt:'أسرّة ننام عليها (سرير عامل أو مزدوج)'},
-  {k:'train',w:2,txt:'عدّة تدريب (دمية أو أثقال أو رف أسلحة)',has:['dummy','weights','rack','anvil']},
-  {k:'relax',w:2,txt:'مكان نجلس فيه (تلفزيون أو سجادة أو كراسي)',has:['tv','carpet','chair','table']},
+  {k:'train',w:2,txt:'عدّة تدريب (دمية أو أثقال أو رف أسلحة)',has:['dummy','weights','rack','anvil','punchbag','jumprope','targetbd','pullbar','treadmill','shieldwall','archery','mageorb','bombpit','obstacle','armory','warhall','protein','speedtrack','crystal','smarttarget','irondummy','blastlab','holo','titangym','dragonforge']},
+  {k:'relax',w:2,txt:'مكان نجلس فيه (تلفزيون أو سجادة أو كراسي)',has:['tv','bigtv','carpet','chair','table','sofa','majlis']},
   {k:'morale',w:1,txt:'شي يرفع المعنويات (راية أو لوحة أو طاولة الخريطة)',has:['flag','trophy','painting','maptable']},
   {k:'cozy',w:1,txt:'لمسة بيت (نبتة أو فانوس أو دلّة قهوة للضيوف)',has:['plant','lamp','lantern','coffee']}
 ];
+/* رغبات الجنود: تتغير كل فترة. إذا اشتريتَ ما يريدون يمشون إليه ويستخدمونه ويفرحون */
+const WISH={
+  sleep:{ids:['bed','cot','bunk'],a:'sleep',i:'🛏️',t:'نبي سرير ننام عليه'},
+  watch:{ids:['tv','bigtv'],a:'watch',i:'📺',t:'نبي تلفزيون نتفرج عليه'},
+  sit:{ids:['sofa','majlis','carpet','chair'],a:'sit',i:'🛋️',t:'نبي مكان مريح نجلس فيه'},
+  train:{ids:null,a:null,i:'🏋️',t:'نبي جهاز تمارين نتدرب عليه'},
+  map:{ids:['maptable'],a:'map',i:'🗺️',t:'نبي طاولة خريطة ندرس عليها'},
+  morale:{ids:['flag','trophy','painting'],a:'salute',i:'🚩',t:'نبي راية أو لوحة ترفع معنوياتنا'},
+  cozy:{ids:['plant','lamp','lantern','coffee','fireplace'],a:'zen',i:'🪴',t:'نبي لمسة بيت: نبتة أو فانوس'}
+};
+const WISH_KEYS=Object.keys(WISH);
 const SNAMES=['سعد','ماجد','بدر','فيصل','نايف','رائد','حمدان','مشعل','عيسى','هزاع','مبارك','شايع','ضيف','طلال','سلمان','عوّاد','قصي','وليد','ناصر','جابر'];
 const CIVLINES=['شكله طويل العمر عنده حرب!','يا ساتر… الجيش طلع!','الله ينصر طويل العمر!','وش صاير؟ أبوي يقول نهرب!','ما شاء الله عساكر!'];
 const FUN=['يا مدرب كفاية!','وين راحت الدلّة؟','أحس إني نسيت شي ✋','تعبنا والله 😅','سيدي الجندي ما ينام!','شكلي سمنت 😂','من اللي أكل التمر؟','أبي إجازة… ولو يوم!'];
@@ -105,7 +116,7 @@ const TR={
     const have={},lists=S.items.filter(i=>i.t==='barracks'&&i.lv>=1).map(i=>(S.interiors&&S.interiors[i.id])||[]);
     for(const l of lists)for(const f of l)have[f.f]=(have[f.f]||0)+1;
     const units=Math.max(1,Math.min(40,TROOP_IDS.reduce((a,t)=>a+(S.army[t]||0),0)+(S.trq||[]).length));
-    const beds=(have.bunk||0)*2+(have.cot||0),miss=[];let sc=0,tot=0;
+    const beds=(have.bunk||0)*2+(have.cot||0)+(have.bed||0)*2,miss=[];let sc=0,tot=0;
     for(const c of NEED_CATS){
       tot+=c.w;
       const ok=c.k==='sleep'?beds>=Math.ceil(units/2):c.has.some(x=>have[x]);
@@ -114,7 +125,7 @@ const TR={
     const pct=sc/tot;
     return{pct,lvl:pct<.2?0:pct<.45?1:pct<.7?2:pct<.9?3:4,miss};
   },
-  moodOf(n){return clamp(this.comfort().lvl-(n.seed%4===0?1:0),0,4)},
+  moodOf(n){return clamp(this.comfort().lvl-(n.seed%4===0?1:0)+(n.joy>0?2:0)-(n.wst==='need'?1:0),0,4)},
   /* ---- الطابور ---- */
   enqueue(t,n){
     this.st();const q=S.trq,T=TROOPS[t];let done=0;
@@ -219,7 +230,7 @@ const TR={
       const p=this.freeSpot(r),seed=(u.t.length*131+u.i*17+u.t.charCodeAt(0)*7)>>>0,T=TROOPS[u.t];
       add({kind:'troop',t:u.t,q:u.q,name:SNAMES[seed%SNAMES.length],seed,x:p[0],y:p[1],sc:T.sc?Math.min(1.3,T.sc*.8):1,spr:troopSprites(u.t,S.troopLv[u.t]||1)});
     }
-    r.greeted=false;this.ord='line';this.out=null;
+    r.greeted=false;this.ord='line';this.userOrd=false;this.out=null;
     const tr=r.npcs.filter(n=>n.kind==='troop');
     tr.forEach((n,i)=>{const p=this.slot(r,i,tr.length);n.x=p[0];n.y=p[1];n.e.x=n.x;n.e.y=n.y;n.act='stand'});
     const t=r.npcs.find(n=>n.kind==='trainer');if(t){t.x=r.W/2;t.y=3.2+Math.ceil(Math.max(1,tr.length)/6)*1+.5;t.e.x=t.x;t.e.y=t.y;t.act='stand'}
@@ -239,44 +250,99 @@ const TR={
     }
     return[r.W/2,r.H-3];
   },
+  /* موقع الواقف والمستلقي لكل أثاث */
+  spotOf(f,k,cnt){
+    const d=FURN[f.f],ox=cnt>1?(k-(cnt-1)/2)*.7:0,cx=f.x+d[2]/2+ox,cy=f.y+d[3]/2;
+    const c=[[cx,f.y+d[3]+.55],[f.x+d[2]+.55,cy],[f.x-.55,cy],[cx,f.y-.3],[f.x+d[2]+.55,f.y+d[3]+.55],[f.x-.55,f.y+d[3]+.55]];
+    let tx=null,ty=0;for(const q of c){if(!isSolid(room.world,q[0],q[1],.25)){tx=q[0];ty=q[1];break}}
+    return tx===null?null:{tx,ty,cx,cy};
+  },
+  wishItems(n,r){
+    const w=WISH[n.wish];if(!w)return[];
+    if(n.wish==='train'){const g=EQP.grpOf(n.t);return r.list.filter(f=>EQ[f.f]&&(EQ[f.f].g==='all'||EQ[f.f].g===g))}
+    return r.list.filter(f=>w.ids.includes(f.f));
+  },
+  newWish(n){
+    let k;do{k=WISH_KEYS[(Math.random()*WISH_KEYS.length)|0]}while(k===n.wish&&WISH_KEYS.length>1);
+    n.wish=k;n.wst='go';n.wishT=50+Math.random()*50;
+    if(!this.wishItems(n,room).length){n.wst='need';n.say='💭 '+WISH[k].t;n.sayT=4}
+  },
+  /* أمر الراحة: أسرّة ثم كنب وسجاد وكراسي */
+  restPlan(){
+    const r=room;if(!r||r.kind!=='army')return;
+    const cap={bed:2,bunk:2,cot:1,sofa:2,majlis:3,carpet:3,chair:1},order=['bed','bunk','cot','sofa','majlis','carpet','chair'],out=[];
+    for(const id of order)for(const f of r.list.filter(f=>f.f===id)){
+      const c=cap[id];for(let k=0;k<c;k++){const sp=this.spotOf(f,k,c);if(sp){sp.act=['bed','bunk','cot'].includes(id)?'sleep':'sit';out.push(sp)}}
+    }
+    r.restSlots=out;
+  },
+  pickRest(n){
+    const r=room,trs=r.npcs.filter(x=>x.kind==='troop'),i=trs.indexOf(n);
+    if(!r.restSlots)this.restPlan();
+    const sp=i>=0?r.restSlots[i]:null;
+    if(sp){n.tx=sp.tx;n.ty=sp.ty;n.act=sp.act;n.cx=sp.cx;n.cy=sp.cy}
+    else{const p=this.freeSpot(r);n.tx=p[0];n.ty=p[1];n.act='sit';n.cx=undefined}
+    n.actT=1e9;n.go=true;
+  },
   pickAct(n){
-    const r=room,T=TROOPS[n.t];let pool;
+    const r=room,T=TROOPS[n.t];
     if(n.kind==='trainer'){n.act='salute';n.actT=5+Math.random()*5;const p=this.freeSpot(r);n.tx=p[0];n.ty=Math.min(p[1],r.H-3.5);return}
-    pool=(ACT_POOL[WP_GRP[T.wp]||'melee']).slice();
+    if(this.ord==='rest')return this.pickRest(n);
+    n.cx=undefined;
+    /* انتهى استخدام ما يريد → فرح */
+    if(n.wuse){n.wuse=false;n.wst='done';n.joy=75;n.wishT=Math.min(n.wishT||30,30+Math.random()*25);n.say='الحمد لله 😄';n.sayT=3;Sfx.tone(660,.08,'triangle',.05)}
+    if(!n.wish||n.wishT<=0)this.newWish(n);
+    if(n.wst==='go'||n.wst==='need'){
+      const fs=this.wishItems(n,r);
+      if(fs.length){
+        const f=fs[(Math.random()*fs.length)|0],w=WISH[n.wish],a=w.a||EQ[f.f].a,sp=this.spotOf(f,0,1);
+        if(sp){n.tx=sp.tx;n.ty=sp.ty;n.act=a==='sleep'?'sleep':a;n.cx=sp.cx;n.cy=sp.cy;n.actT=10+Math.random()*4;n.go=true;n.wuse=true;n.wst='go';return}
+      }else n.wst='need';
+    }
+    const pool=(ACT_POOL[WP_GRP[T.wp]||'melee']).slice();
     if(n.q===undefined||n.q===null){pool.push('salute','map');if(Math.random()<.35)pool.push('rest','watch')}
     let id=pool[(Math.random()*pool.length)|0];
     if(ACT_NEAR[id]){
       const fs=r.list.filter(f=>ACT_NEAR[id].includes(f.f));
       if(!fs.length)id='push';
-      else{const f=fs[(Math.random()*fs.length)|0],d=FURN[f.f];n.tx=f.x+d[2]/2;n.ty=f.y+d[3]+.55;
-        if(isSolid(r.world,n.tx,n.ty,.25)){n.ty=f.y-.2;if(isSolid(r.world,n.tx,n.ty,.25)){n.tx=null}}}
+      else{const f=fs[(Math.random()*fs.length)|0],sp=this.spotOf(f,0,1);if(sp){n.tx=sp.tx;n.ty=sp.ty}else n.tx=null}
     }
     if(!ACT_NEAR[id]||n.tx===null||n.tx===undefined){const p=this.freeSpot(r);n.tx=p[0];n.ty=p[1]}
-    n.act=id;n.actT=6+Math.random()*8;
+    n.act=id;n.actT=6+Math.random()*8;n.go=true;
+  },
+  /* تغيّر الأثاث: يعيد الجنود التفكير فيما يريدون */
+  onFurn(){
+    const r=room;if(!r||r.kind!=='army'||!r.npcs)return;
+    r.restSlots=null;if(this.ord==='rest')this.restPlan();
+    if(this.ord==='line'&&!this.userOrd)this.ord='free';
+    for(const n of r.npcs){n.actT=0;n.go=false;n.tx=null;n.wuse=false;n.lay=null}
+    r.funT=.5;
   },
   update(dt){
     const r=room;if(!r||!r.npcs)return;
     r.funT=(r.funT||6)-dt;
-    if(r.funT<=0&&r.npcs.length){r.funT=7+Math.random()*8;const t=r.npcs.filter(n=>n.kind==='troop');if(t.length){const n=t[(Math.random()*t.length)|0];n.say=FUN[(Math.random()*FUN.length)|0];n.sayT=3.2}}
+    if(this.ord==='line'&&!this.userOrd&&r.t>7){this.ord='free';for(const n of r.npcs)n.actT=0}
+    if(r.funT<=0&&r.npcs.length){r.funT=7+Math.random()*8;const t=r.npcs.filter(n=>n.kind==='troop'),nd=t.filter(n=>n.wst==='need');if(t.length){const n=nd.length&&Math.random()<.7?nd[(Math.random()*nd.length)|0]:t[(Math.random()*t.length)|0];n.say=n.wst==='need'&&WISH[n.wish]?'💭 '+WISH[n.wish].t:FUN[(Math.random()*FUN.length)|0];n.sayT=3.6}}
     const h=r.hero;
     const trs=r.npcs.filter(n=>n.kind==='troop');
     for(const n of r.npcs){
       if(n.sayT>0){n.sayT-=dt;if(n.sayT<=0)n.say=null}
       n.moving=false;
-      if(this.ord==='free'){
-        n.actT-=dt;if(n.actT<=0||n.tx===null&&!n.go){this.pickAct(n);n.go=true}
+      if(n.kind==='troop'){n.wishT=(n.wishT||0)-dt;if(n.joy>0)n.joy-=dt}
+      if(this.ord==='free'||this.ord==='rest'){
+        n.actT-=dt;if(n.actT<=0)this.pickAct(n);
       }else{
         n.act='stand';const tg=this.orderTarget(n,r,trs.indexOf(n),trs.length);
         if(tg){n.tx=tg[0];n.ty=tg[1]}else{n.tx=null;n.go=true}
       }
       if(n.tx!==null&&n.tx!==undefined){
         const dx=n.tx-n.x,dy=n.ty-n.y,d=Math.hypot(dx,dy);
-        if(d<.15){if(this.ord==='free'){n.tx=null;n.go=false}}
+        if(d<.15){if(this.ord==='rest'&&!n.rs){n.rs=true;n.say='الحمد لله';n.sayT=3;if(!r.restSaid){r.restSaid=1;Sfx.tone(520,.1,'triangle',.05)}}}
         else{
           const sp=(this.ord==='follow'?Math.min(4,1.4+d*.9):n.act==='run'?2.4:1.5)*dt,sx=dx/d*sp,sy=dy/d*sp;
           if(!isSolid(r.world,n.x+sx,n.y,.2))n.x+=sx;else n.stuck=(n.stuck||0)+dt;
           if(!isSolid(r.world,n.x,n.y+sy,.2))n.y+=sy;else n.stuck=(n.stuck||0)+dt;
-          n.moving=true;if(n.stuck>1.5){n.stuck=0;if(this.ord==='free'){n.tx=null;n.go=false}}
+          n.moving=true;if(n.stuck>1.5){n.stuck=0;n.actT=0}
         }
       }
       n.e.x=n.x;n.e.y=n.y;n.e.bob+=dt*(n.moving?9:2);
@@ -296,15 +362,27 @@ const TR={
       case'push':oy=Math.sin(t*5+n.seed)>0?1.5:0;break;
       case'stretch':ox=Math.sin(t*2+n.seed)*1.2;break;
       case'zen':oy=-1.5+Math.sin(t*1.5+n.seed);break;
-      case'rest':oy=1;break;
+      case'rest':case'sit':oy=2;break;
+      case'bag':ox=Math.sin(t*10+n.seed)*1.4;break;
+      case'rope':oy=-Math.abs(Math.sin(t*6+n.seed))*3;break;
+      case'pull':oy=-Math.abs(Math.sin(t*2.5+n.seed))*3.5;break;
+      case'orb':oy=-1-Math.sin(t*2+n.seed)*1.5;break;
+      case'shoot':ox=Math.sin(t*3+n.seed)>.8?-1:0;break;
       case'guard':ox=Math.sin(t*6+n.seed)>0?1:-1;break;
     }
     const w=img.width*n.sc,h=img.height*n.sc,px=n.x*TS,py=n.y*TS;
+    const arrived=!n.moving&&n.tx!=null&&Math.hypot(n.tx-n.x,n.ty-n.y)<.2;
+    if(arrived&&n.act==='sleep'&&n.cx!==undefined){
+      const lx=n.cx*TS,ly=n.cy*TS;x.save();x.translate(lx,ly);x.rotate(-Math.PI/2);x.drawImage(img,-w/2,-h/2+2,w,h);x.restore();
+      x.textAlign='center';x.font='bold 7px sans-serif';x.fillStyle='#fff';x.fillText('z'.repeat(1+Math.floor(t*1.5)%3),lx+6,ly-8-Math.sin(t*2)*1.5);
+      if(n.say){x.font='bold 6px Tahoma';const tw=x.measureText(n.say).width+6;x.fillStyle='#fff';x.fillRect(lx-tw/2,ly-20,tw,9);x.fillStyle='#000';x.fillText(n.say,lx,ly-13)}
+      return;
+    }
     x.fillStyle='#0003';x.fillRect(px-5*n.sc,py-1,10*n.sc,3);
     x.drawImage(img,px-w/2+ox,py-h+3+oy,w,h);
     x.textAlign='center';x.fillStyle='#000';
     if(n.kind==='troop'){
-      x.font='8px sans-serif';x.fillText(MOODS[this.moodOf(n)],px,py-h-1);
+      x.font='8px sans-serif';x.fillText(MOODS[this.moodOf(n)]+(n.wst==='need'&&WISH[n.wish]?WISH[n.wish].i:''),px,py-h-1);
       if(!n.moving&&ACT[n.act]){x.font='7px sans-serif';x.fillText(ACT[n.act][0],px+w/2+3,py-h*.55)}
       if(n.q!==undefined&&n.q!==null&&S.trq[n.q]){const u=S.trq[n.q],f=n.q===0?clamp(1-(u.end-NOW())/u.dur,0,1):0;x.fillStyle='#000a';x.fillRect(px-7,py+3,14,3);x.fillStyle='#3ddc5a';x.fillRect(px-7,py+3,14*f,3)}
     }else{x.font='8px sans-serif';x.fillText('👨‍🏫',px,py-h-1)}
@@ -333,7 +411,7 @@ const TR={
   },
   ordersModal(){
     modal('<h2>📣 الأوامر</h2><p class="sub">اختر أمراً للجيش. يطيعونك في الثكنة وخارجها.</p>',
-      [['🧍 اصطفّوا','blue',()=>{closeModal();TR.order('line')}],['⚒ تدريب عادي','green',()=>{closeModal();TR.order('free')}],['🏃 اتبعوني','gold',()=>{closeModal();TR.order('follow')}],['✋ قفوا مكانكم','',()=>{closeModal();TR.order('hold')}],['✅ جاهزين؟','blue',()=>{closeModal();TR.order('ready')}],['إغلاق','',closeModal]]);
+      [['🧍 اصطفّوا','blue',()=>{closeModal();TR.order('line')}],['⚒ تدريب عادي','green',()=>{closeModal();TR.order('free')}],['🏃 اتبعوني','gold',()=>{closeModal();TR.order('follow')}],['✋ قفوا مكانكم','',()=>{closeModal();TR.order('hold')}],['😴 استراحوا','blue',()=>{closeModal();TR.order('rest')}],['✅ جاهزين؟','blue',()=>{closeModal();TR.order('ready')}],['إغلاق','',closeModal]]);
   },
   order(k){
     const r=room;
@@ -343,10 +421,10 @@ const TR={
       if(this.out&&village)for(const e of village.world.ents)if(e.kind==='npc'){floatText(village.world,e.x,e.y-1,'جاهزين!','#fff')}
       toast('⚔️ '+msg);Sfx.play('click');return;
     }
-    this.ord=k;Sfx.play('click');
-    const m={line:'اصطفّوا!',free:'تدريب عادي',follow:'اتبعوني!',hold:'قفوا مكانكم!'}[k];
-    if(r&&r.npcs){for(const n of r.npcs){n.say='أبشر يا طويل العمر!';n.sayT=2.5;n.tx=null;n.go=false;n.actT=0}if(k==='line')r.greeted=true}
-    if(this.out){this.out.mode=k==='hold'?'hold':'follow';if(village)for(const e of village.world.ents)if(e.kind==='npc')floatText(village.world,e.x,e.y-1,'أبشر!','#7cf0ff')}
+    this.ord=k;Sfx.play('click');if(k==='rest')this.restPlan();
+    const m={line:'اصطفّوا!',free:'تدريب عادي',follow:'اتبعوني!',hold:'قفوا مكانكم!',rest:'استراحوا!'}[k];this.userOrd=true;
+    if(r&&r.npcs){for(const n of r.npcs){n.say=k==='rest'?'الحمد لله':'أبشر يا طويل العمر!';n.sayT=2.5;n.tx=null;n.go=false;n.actT=0;n.rs=false;n.lay=null}if(k==='line')r.greeted=true}
+    if(this.out){this.out.mode=k==='hold'||k==='rest'?'hold':'follow';if(village)for(const e of village.world.ents)if(e.kind==='npc')floatText(village.world,e.x,e.y-1,k==='rest'?'الحمد لله':'أبشر!','#7cf0ff')}
     toast('📣 '+m+' — أبشر يا طويل العمر!');
   },
   /* الخروج مع الجيش إلى القرية */
@@ -379,7 +457,7 @@ const TR={
     }
   },
   vOrders(){
-    modal('<h2>📣 أوامر الجيش والأهالي</h2>',[['🏃 اتبعوني','gold',()=>{closeModal();TR.order('follow')}],['✋ قفوا هنا','blue',()=>{closeModal();TR.order('hold')}],['✅ جاهزين؟','green',()=>{closeModal();TR.order('ready')}],
+    modal('<h2>📣 أوامر الجيش والأهالي</h2>',[['🏃 اتبعوني','gold',()=>{closeModal();TR.order('follow')}],['✋ قفوا هنا','blue',()=>{closeModal();TR.order('hold')}],['😴 استراحوا','blue',()=>{closeModal();TR.order('rest')}],['✅ جاهزين؟','green',()=>{closeModal();TR.order('ready')}],
       ['🏠 يا أهل القرية ارجعوا بيوتكم','',()=>{closeModal();const o=TR.out;if(!o)return;o.home=true;if(village)for(const c of village.world.ents)if(c.kind==='civ')floatText(village.world,c.x,c.y-1,'أبشر يا طويل العمر!','#7cf0ff');toast('🏠 أهل القرية: أبشر يا طويل العمر!')}],
       ['⛺ ارجعوا الثكنة','red',()=>{closeModal();if(village)village.world.ents=village.world.ents.filter(e=>!e.vf);TR.out=null;const b=$('vOrd');if(b)b.style.display='none';toast('الجيش رجع الثكنة')}],['إغلاق','',closeModal]]);
   },
@@ -397,23 +475,17 @@ const TR={
   openChat(c){
     this.chat=c;
     const isT=c.kind==='trainer',nm=isT?c.T.n:c.n.name,lvl=isT?null:this.moodOf(c.n);
-    const qs=isT?[['story','📖 قصة حياتك'],['work','📍 وين اشتغلت؟'],['yrs','🎖 كم خبرتك؟'],['why','❓ '+c.T.wq],['secret','💪 وش سر قوتك؟'],['report','📊 آخر إحصائية'],['ready','✅ الجيش جاهز؟'],['orders','📣 أوامر'],['troops','👥 كيف الجنود؟'],['host','☕ ضيافة']]
-      :[['comfort','🙂 مرتاحين؟'],['need','🛋️ وش ناقصكم؟'],['train','🏋️ وش تتدربون عليه؟'],['ready','✅ جاهزين؟'],['orders','📣 أوامر'],['host','☕ ضيافة'],['joke','😂 نكتة'],['trainer','👨‍🏫 وش رأيكم بالمدرب؟']];
+    const qs=isT?[['story','📖 قصة حياتك'],['work','📍 وين اشتغلت؟'],['yrs','🎖 كم خبرتك؟'],['why','❓ '+c.T.wq],['secret','💪 وش سر قوتك؟'],['report','📊 آخر إحصائية'],['ready','✅ الجيش جاهز؟'],['equip','💪 أجهزة التمارين'],['orders','📣 أوامر'],['troops','👥 كيف الجنود؟'],['host','☕ ضيافة']]
+      :[['comfort','🙂 مرتاحين؟'],['need','🛋️ وش ناقصكم؟'],['wish','💭 وش تتمنى؟'],['equip','💪 فايدة الأجهزة؟'],['train','🏋️ وش تتدربون عليه؟'],['ready','✅ جاهزين؟'],['orders','📣 أوامر'],['host','☕ ضيافة'],['joke','😂 نكتة'],['trainer','👨‍🏫 وش رأيكم بالمدرب؟']];
     modal(`<h2>💬 ${isT?'👨‍🏫 ':''}${esc(nm)}</h2>
       <p class="sub">${isT?esc(c.T.role):`${MOODS[lvl]} ${MOOD_N[lvl]} · ${esc(TROOPS[c.n.t].n)}${c.n.act&&ACT[c.n.act]?' · '+ACT[c.n.act][1]:''}`}</p>
       <div id="chLog" class="chlog" role="log" aria-live="polite"></div>
       <div class="row">${qs.map(([k,t])=>`<button class="btn" data-act="chq" data-k="${k}">${esc(t)}</button>`).join('')}</div>
-      <div class="row"><input id="chIn" name="chat" type="text" maxlength="80" placeholder="اكتب سؤالك…" aria-label="اكتب سؤالك" autocomplete="off" style="flex:1;min-width:0"><button class="btn green" data-act="chsend">إرسال</button></div>
       <div class="row"><button class="btn" data-act="chclose">إغلاق</button></div>`);
-    const inp=$('chIn');if(inp)inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();TR.send()}});
     this.say('bot',isT?`${c.T.n}: حيّاك الله يا طويل العمر! اسألني عن أي شي.`:`${nm}: ${['تحت أمرك يا طويل العمر!','يا هلا بالقائد! 🫡','أبشر… وش تبي؟'][c.n.seed%3]}`);
   },
   say(who,txt){
     const l=$('chLog');if(!l||!txt)return;const p=document.createElement('p');p.className=who==='you'?'chyou':'chbot';p.textContent=txt;l.appendChild(p);l.scrollTop=l.scrollHeight;
-  },
-  send(){
-    const i=$('chIn');if(!i)return;const t=i.value.trim().slice(0,80);if(!t)return;i.value='';
-    this.say('you','أنت: '+t);setTimeout(()=>this.say('bot',this.reply(this.intent(t),t)),300);
   },
   ask(k,label){
     this.say('you','أنت: '+label);setTimeout(()=>this.say('bot',this.reply(k,label)),300);
@@ -458,6 +530,7 @@ const TR={
         ['مرتاحين الحمد لله! الله يطوّل عمرك ويكثّر خيرك 🙂','والله الثكنة صارت بيت ثاني، بس لا تخلّي المدرب يسمع!'],
         ['في نعيم يا طويل العمر! ما نبدّل هالثكنة بقصر 😄','مرتاحين لدرجة إن المدرب نفسه صار ينام معنا!']][lvl]);
       case'need':
+        if(n.wst==='need'&&WISH[n.wish])return`${n.name}: ${WISH[n.wish].t} ${WISH[n.wish].i} يا طويل العمر.`;
         if(!cf.miss.length)return`${n.name}: يا طويل العمر ما ناقصنا شي، الله يكثر خيرك! بس لو تضيف مزيد من الأثاث ما نقول لا 😉`;
         return`${n.name}: يا طويل العمر نقصنا ${cf.miss.slice(0,3).map(m=>m.txt).join('، و')}. ${wish?'وأنا شخصياً أحلم بـ'+wish.txt.split('(')[0]+'.':''}`;
       case'train':return`${n.name}: ${ACT[n.act]?'الحين '+ACT[n.act][1]+' '+ACT[n.act][0]+'،':''} وعندنا ${Object.keys(ACT).length} أنواع تدريب: ضرب، رفع أثقال، تصويب، مبارزة، دفاع، جري، تأمل وغيرها. ${n.q!==undefined&&n.q!==null?'وأنا ما زلت متدرب جديد، بعد شوي أتخرّج!':'وأنا '+T.n+' ومتخصص: '+(T.ab||'بكل شي')+'.'}`;
@@ -465,6 +538,9 @@ const TR={
       case'joke':return`${n.name}: ${pick(JOKES)}`;
       case'ready':return`${n.name}: جاهزين يا طويل العمر! 🫡 قول وبس.`;
       case'report':return`${n.name}: ${this.report()}`;
+      case'wish':{const w=WISH[n.wish];if(!w)return`${n.name}: ما أتمنى شي يا طويل العمر، الله يكثر خيرك!`;
+        return n.wst==='need'?`${n.name}: ${w.t} ${w.i} يا طويل العمر… وأول ما تشتريه بتشوفني أستخدمه!`:`${n.name}: ${w.t} ${w.i}، وبحمد الله موجود ${n.joy>0?'وفرحان فيه 😄':'وبروح له الحين'}.`}
+      case'equip':return`${n.name}: ${EQP.summary()} ${EQP.grpOf(n.t)==='all'?'':'وأنا من «'+EQ_GRP[EQP.grpOf(n.t)]+'»، فأستفيد من أجهزتهم أكثر.'}`;
       case'orders':this.ordersModal();return'';
       case'trainer':{const t=this.cur();return t?`${n.name}: المدرب ${t.n}؟ ${['رجّال فنّان! بس صوته يوصل لبيتنا.','نحبه يا طويل العمر… بس لا تقول له.','عنده خبرة '+t.yrs+' سنة، وكلها قصص!'][n.seed%3]}`:`${n.name}: ما عندنا مدرب يا طويل العمر! نتدرب على كيفنا… والنتيجة؟ ما نعرف.`}
       case'name':return`${n.name}: اسمي ${n.name} وأنا ${T.n} في جيشك، تحت أمرك يا طويل العمر! 🫡`;
@@ -489,6 +565,7 @@ const TR={
       case'joke':return`${T.n}: ${JOKES[T.yrs%JOKES.length]}`;
       case'ready':return`${T.n}: أمرك يا طويل العمر، الجيش جاهز! 🫡`;
       case'report':return`${T.n}: ${this.report()}`;
+      case'equip':return`${T.n}: ${EQP.summary()} كل جهاز يقوّي فئة من الجنود في الحرب، والجنود يتدربون عليها قدامك.`;
       case'orders':this.ordersModal();return'';
       default:return`${T.n}: ${['أبشر يا طويل العمر! جرّب تسألني عن قصتي أو ليش سويت كذا.','والله يا طويل العمر عندي قصص تكفي ثلاث ليالي. وش تبي أبدأ؟','سؤال حلو! بس الجواب عندي بدايته… وين وصلنا؟'][T.yrs%3]}`;
     }
@@ -503,6 +580,6 @@ const TRACT={
   trnpc:d=>{const r=room;if(r&&r.npcs&&r.npcs[+d.i]){closeModal();TR.chatWith(r.npcs[+d.i])}},
   rtroops:()=>TR.listModal(),rorders:()=>TR.ordersModal(),vorders:()=>TR.vOrders(),
   chq:d=>{const b=document.querySelector(`#modalBox [data-k="${d.k}"]`);TR.ask(d.k,b?b.textContent.replace(/^[^\s]+\s/,''):d.k)},
-  chsend:()=>TR.send(),chclose:closeModal
+  chclose:closeModal
 };
 setInterval(()=>{try{TR.tick()}catch(e){}},1000);

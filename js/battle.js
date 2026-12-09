@@ -23,9 +23,9 @@ function makeFighter(type,x,y,o={}){
     const lv=S.heroLv,m=pw(lv),wp=o.wp||S.wp;
     return makeEnt('hero',x,y,{team:0,type:'hero',spr:heroSprites(S.look,lv),wp,dm:m,hp:HERO.hp*m,max:HERO.hp*m,spd:HERO.spd,r:.3,pilot:!!o.pilot,range:reachOf(wp)+2.5,lvl:lv,ang:-Math.PI/2});
   }
-  const T=TROOPS[type],lv=S.troopLv[type],m=pw(lv)*(typeof TR!=='undefined'?TR.pow():1);
-  const e=makeEnt('troop',x,y,{team:0,type,spr:troopSprites(type,lv),wp:T.wp,dm:m,hp:T.hp*m,max:T.hp*m,spd:T.spd*(o.pilot?1.1:1),sc:T.sc||1,r:T.sc?.4:.3,pilot:!!o.pilot,range:reachOf(T.wp)+2.5,pref:T.pref,lvl:lv,ang:-Math.PI/2,
-    el:T.el,armor:T.armor||0,regen:T.regen||0,fly:!!T.fly,aura:T.aura,summon:T.summon,stealth:T.stealth||0,dm0:m,buff:1,rev:T.rev||0,tid:type,sumT:4});
+  const T=TROOPS[type],lv=S.troopLv[type],eb=typeof EQP!=='undefined'?EQP.bonus(type):{hp:0,dm:0,spd:0,rng:0,arm:0},m0=pw(lv)*(typeof TR!=='undefined'?TR.pow():1),m=m0*(1+eb.dm),mh=m0*(1+eb.hp);
+  const e=makeEnt('troop',x,y,{team:0,type,spr:troopSprites(type,lv),wp:T.wp,dm:m,hp:T.hp*mh,max:T.hp*mh,spd:T.spd*(o.pilot?1.1:1)*(1+eb.spd),sc:T.sc||1,r:T.sc?.4:.3,pilot:!!o.pilot,range:reachOf(T.wp)*(1+eb.rng)+2.5,pref:T.pref,lvl:lv,ang:-Math.PI/2,
+    el:T.el,armor:Math.min(.75,(T.armor||0)+eb.arm),regen:T.regen||0,fly:!!T.fly,aura:T.aura,summon:T.summon,stealth:T.stealth||0,dm0:m,buff:1,rev:T.rev||0,tid:type,sumT:4});
   if(T.boom||T.rev)e.onDeath=function(){
     const a=arena;if(!a)return;
     if(T.boom)areaDamage(a.world,this.x,this.y,2.6,260*pw(lv),0,{wall:4,col:'#aaa'});
@@ -52,6 +52,13 @@ function findRaid(first=true){
   showScout();
 }
 /* بحث عن لاعب حقيقي (يعمل فقط عند CONFIG.LIVE_SEARCH=true). يرجع لقرية مولّدة إن لم يوجد أحد خلال 9 ثوانٍ */
+function snapTarget(r){
+  if(!r||!Array.isArray(r.items))return null;
+  const items=sanitizeItems(r.items,600),th=clamp(Math.floor(num(r.th,1,MAXLV,1)),1,MAXLV);
+  if(!items.some(i=>i.t==='hall'))return null;
+  const gold=Math.round(250*Math.pow(th,1.45)),nm=String(r.name||'لاعب').slice(0,16);
+  return{name:nm,arch:'live',th,items,civs:4,gold,iron:Math.round(gold*.5),wallLv:clamp(th+3,1,MAXLV),seed:th*7+3,stars:3,owner:nm,cc:country(r.cc)[0],trophies:20+Math.floor(th/2),band:1,live:true};
+}
 function liveSearch(){
   let done=false;const t0=Date.now();
   modal('<h2>🔎 جارٍ البحث عن لاعب حقيقي…</h2><div class="bar"><i id="srBar" style="width:5%"></i></div><p class="sub" id="srTxt">نبحث عن قرية بمستواك</p><p class="sub">إن لم نجد أحداً نعرض لك قرية قريبة من مستواك.</p>',[['إلغاء','',()=>{done=true;clearInterval(iv);closeModal()}]]);
@@ -59,11 +66,7 @@ function liveSearch(){
   const fin=tg=>{if(done)return;done=true;clearInterval(iv);closeModal();scout={target:tg||newTarget(),lens:false};showScout()};
   const wait=ms=>Math.max(0,2500-(Date.now()-t0));
   FR.rpc('raid_find',{p_th:hallLv()}).then(r=>{
-    let tg=null;
-    if(r&&Array.isArray(r.items)){
-      const items=sanitizeItems(r.items,600),th=clamp(Math.floor(num(r.th,1,MAXLV,1)),1,MAXLV);
-      if(items.some(i=>i.t==='hall')){const gold=Math.round(250*Math.pow(th,1.45));tg={name:String(r.name||'لاعب').slice(0,16),arch:'live',th,items,civs:4,gold,iron:Math.round(gold*.5),wallLv:clamp(th+3,1,MAXLV),seed:th*7+3,stars:3,owner:String(r.name||'لاعب').slice(0,16),cc:country(r.cc)[0],trophies:20+Math.floor(th/2),band:1,live:true}}
-    }
+    const tg=snapTarget(r);
     setTimeout(()=>fin(tg),wait());
   }).catch(()=>setTimeout(()=>fin(null),wait()));
   setTimeout(()=>fin(null),9000);

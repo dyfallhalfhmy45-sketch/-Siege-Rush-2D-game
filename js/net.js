@@ -1,10 +1,10 @@
 'use strict';
 /* الاتصال المباشر بين لاعبين عبر PeerJS / WebRTC */
-const MODE_NAMES={versus:'سباق تنافسي',coop:'سباق تعاوني',duel:'مبارزة مدافع',raid:'غارة على قريتي'};
+const MODE_NAMES={versus:'سباق تنافسي',coop:'سباق تعاوني',duel:'مبارزة مدافع',raid:'غارة على قريتي',majlis:'ضيافة ومجلس',visit:'زيارة (أنت المضيف)',hosting:'استضافة (أنت الضيف)'};
 /* =============== الاتصال المباشر (PeerJS / WebRTC) =============== */
 const Net={
   peer:null,conn:null,info:null,gen:0,timer:null,
-  me(){return{name:S.name,cc:S.cc,id:pubId(S.id),skin:S.skin,score:S.score}},
+  me(){return{name:S.name,cc:S.cc,id:pubId(S.id),skin:S.skin,score:S.score,look:S.look,lv:S.heroLv}},
   ready(){if(typeof Peer==='undefined'){toast('تعذر تحميل مكتبة الاتصال. تحقق من الإنترنت');return false}return true},
   close(){
     this.gen++;clearTimeout(this.timer);
@@ -50,15 +50,17 @@ const Net={
     c.on('data',m=>{if(gen===this.gen&&m&&typeof m==='object')this.onData(m,isHost)});
     c.on('close',()=>{
       if(gen!==this.gen)return;
+      if(meal&&meal.online){meal.online.remote=1;mealEnd();modal('<h2>غادر صديقك المجلس</h2>',[['حسناً','green',closeModal]]);return}
       const live=(race&&race.online&&!race.over)||(arena&&arena.online&&!arena.over);
       if(live){if(race)race.over=true;if(arena)arena.over=true;modal('<h2>انقطع الاتصال</h2><p>لن تُحتسب نتيجة هذه الجولة.</p>',[['العودة','green',()=>{closeModal();showMain('city')}]])}
       else if(!race&&!arena&&!this.guarding){this.close();modal('<h2>غادر اللاعب الآخر</h2>',[['حسناً','green',closeModal]])}
     });
   },
-  cleanPeer(p){p=p||{};return{name:String(p.name||'صديق').slice(0,16),cc:country(p.cc)[0],id:ID_RE.test(p.id)?p.id:'ID-0000-KSA',skin:SKINS[p.skin]?p.skin:'blue',score:Math.floor(num(p.score,0,1e7))}},
+  cleanPeer(p){p=p||{};return{name:String(p.name||'صديق').slice(0,16),cc:country(p.cc)[0],id:ID_RE.test(p.id)?p.id:'ID-0000-KSA',skin:SKINS[p.skin]?p.skin:'blue',score:Math.floor(num(p.score,0,1e7)),look:cleanLook(p.look),lv:Math.floor(num(p.lv,1,99,1))}},
   remember(p){S.friends=[{name:p.name,cc:p.cc,id:p.id,score:p.score},...S.friends.filter(f=>f.id!==p.id)].slice(0,20);save()},
-  begin(seed,mode,slot,extra){
+  begin(seed,mode,slot,extra,role){
     clearTimeout(this.timer);this.remember(this.info);
+    if(mode==='majlis'){MAJ.start(slot,role==='guest'?'guest':'host');return}
     if(mode==='duel'){startDuel({seed,slot,online:true,peerName:this.info.name});return}
     if(mode==='raid'){
       if(slot){const t=extra||{},items=sanitizeItems(t.items,400),th=Math.floor(num(t.th,1,MAXLV,1));startRaid({name:this.info.name,cc:this.info.cc,owner:this.info.name,arch:'open',th,items:items.length?items:genVillage(seed,1,'open').items,civs:4,gold:Math.floor(num(t.gold,0,1e9)),iron:Math.floor(num(t.gold,0,1e9)/2),wallLv:Math.floor(num(t.wl,1,MAXLV,1)),seed,stars:2,trophies:15},{online:true,pilot:S.pilot,army:true})}
@@ -73,10 +75,11 @@ const Net={
     if(m.t==='hello'&&!busy&&isHost){
       this.info=this.cleanPeer(m.p);
       const seed=rand32(),mode=this.mode;
-      this.send({t:'start',p:this.me(),seed,mode,village:mode==='raid'?this.village():null});this.begin(seed,mode,0);
+      const cr=this.majRole==='guest'?'guest':'host';
+      this.send({t:'start',p:this.me(),seed,mode,role:cr==='host'?'guest':'host',village:mode==='raid'?this.village():null});this.begin(seed,mode,0,null,cr);
       return;
     }
-    if(m.t==='start'&&!isHost&&!busy){this.info=this.cleanPeer(m.p);this.begin(m.seed>>>0,MODE_NAMES[m.mode]?m.mode:'versus',1,m.village);return}
+    if(m.t==='start'&&!isHost&&!busy){this.info=this.cleanPeer(m.p);this.begin(m.seed>>>0,MODE_NAMES[m.mode]?m.mode:'versus',1,m.village,m.role);return}
     if(m.t==='busy'&&!busy){if(this.onBusy)this.onBusy();else{this.close();modal('<h2>الغرفة ممتلئة</h2>',[['حسناً','green',closeModal]])}return}
     // نتيجة غارة صديق على قريتي: تُسجل مرة واحدة والمنهوب محدود بنسبة السور
     if(m.t==='raided'&&this.guarding){
@@ -85,6 +88,7 @@ const Net={
       addAttack({name:this.info.name,cc:this.info.cc,loot:Math.min(loot,S.gold),stars,bot:false,seed:rand32(),th:hallLv()});
       closeModal();Sfx.play(stars?'lose':'win');showMain('city');showLog();return;
     }
+    if(typeof m.t==='string'&&m.t.startsWith('m_')){if(meal&&meal.online)MAJ.recv(m);return}
     if(arena&&arena.online&&arena.type==='duel'){
       if(m.t==='dshot'&&!arena.over)duelShoot(arena,1-arena.me,num(m.a,5,88,45),num(m.p,60,280,150));
       else if(m.t==='dhp'){const c=arena.cannons[1-arena.me];c.hp=Math.min(c.hp,num(m.v,0,100,c.hp))}

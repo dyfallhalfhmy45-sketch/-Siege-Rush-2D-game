@@ -205,11 +205,18 @@ function viewMore(){
   }else if(moreTab==='friends'){
     body=FR.html();
   }else if(moreTab==='board'){
-    let rows=[...BOTS.map(([name,cc,score],i)=>({name,cc,score,id:`ID-${1100+i*731}-${country(cc)[1]}`,bot:true})),...S.friends,{name:S.name,cc:S.cc,id:pubId(S.id),score:S.score,me:true}];
+    const myId=pubId(S.id),bots=BOTS.map(([name,cc,score],i)=>({name,cc,score,id:`ID-${1100+i*731}-${country(cc)[1]}`,bot:true}));
+    let rows;
+    if(CLOUD.on()&&FR.usable()){
+      FR.loadBoard();
+      const real=(FR.board.rows||[]).map(r=>({name:String(r.name||'لاعب').slice(0,16),cc:r.cc,score:Math.floor(num(r.score,0,1e7)),id:r.pid||'—',k:r.k,real:true,me:r.pid===myId}));
+      if(!real.some(r=>r.me))real.push({name:S.name,cc:S.cc,id:myId,score:S.score,me:true});
+      rows=[...real,...bots.slice(0,Math.max(0,10-real.length))];
+    }else rows=[...bots,...S.friends,{name:S.name,cc:S.cc,id:myId,score:S.score,me:true}];
     if(boardLocal)rows=rows.filter(r=>r.cc===S.cc);rows.sort((a,b)=>b.score-a.score);
     body=`<div class="row"><button class="btn ${boardLocal?'':'sel'}" data-act="global">العالمي</button><button class="btn ${boardLocal?'sel':''}" data-act="local">المحلي ${flag(S.cc)}</button></div>
-    <div class="panel wide"><table><tr><th>#</th><th>اللاعب</th><th>الدولة</th><th>الهوية</th><th>الكؤوس</th></tr>${rows.map((r,i)=>`<tr class="${r.me?'me':''}"><td>${i+1}</td><td>${r.bot?'🤖 ':''}${esc(r.name)}</td><td>${flag(r.cc)}</td><td class="ltr">${esc(r.id)}</td><td>${r.score}</td></tr>`).join('')}</table></div>
-    <p class="sub">🤖 منافسون آليون. لا يوجد خادم مركزي، لذا تظهر هنا أنت ومن لعبت معهم أونلاين فقط من اللاعبين الحقيقيين.</p>`;
+    <div class="panel wide"><table><tr><th>#</th><th>اللاعب</th><th>الدولة</th><th>الهوية</th><th>الكؤوس</th><th></th></tr>${rows.map((r,i)=>`<tr class="${r.me?'me':''}"><td>${i+1}</td><td>${r.bot?'🤖 ':''}${esc(r.name)}</td><td>${flag(r.cc)}</td><td class="ltr">${esc(r.id)}</td><td>${r.score}</td><td>${r.real&&!r.me?`<button class="btn blue" data-act="boardv" data-k="${esc(r.k)}" aria-label="شاهد قرية ${esc(r.name)}">🏘️</button>`:''}</td></tr>`).join('')}</table></div>
+    <p class="sub">اللاعبون الحقيقيون يظهرون هنا مع قراهم (اضغط 🏘️ لرؤية القرية ومهاجمتها). 🤖 منافسون آليون يملؤون القائمة حتى يزيد اللاعبون.</p>`;
   }else body=`${idCardHtml()}<div class="panel wide card"><p>${S.exported?'✅ صدّرت ملف هويتك. حدّثه من حين لآخر.':'⚠️ <b>لم تصدّر هويتك بعد!</b> كل تقدمك محفوظ في هذا المتصفح فقط. إن مسحته أو غيّرت الجهاز ضاع كل شيء.'}</p>
   <div class="row"><button class="btn green big" data-act="export">تصدير بطاقة الهوية (ملف حفظ)</button><button class="btn blue" data-act="import">استيراد هوية</button><button class="btn" data-act="savecode">📋 نسخ كود الحفظ</button><button class="btn" data-act="legal" data-k="terms">📜 الشروط والاسترجاع</button><button class="btn" data-act="legal" data-k="contact">✉️ تواصل</button><button class="btn" data-act="log">📜 سجل الهجمات</button><button class="btn red" data-act="reset">هوية جديدة</button></div>
   <small class="sub">المعارك: ${S.races} · الانتصارات: ${S.wins}</small></div><footer>تطوير: ضيف الله الفهمي</footer>`;

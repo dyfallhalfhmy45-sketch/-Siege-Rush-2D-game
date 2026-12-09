@@ -1,7 +1,7 @@
 'use strict';
 /* أصدقاء حقيقيون عبر Supabase: إضافة بالهوية العامة (ID-1234-KSA) وقبول وحالة اتصال ودعوات للعب.
    اللعب نفسه يبقى مباشراً بين الجهازين عبر Net (PeerJS)، والخادم يحمل الصداقات والدعوات فقط. */
-const FRIEND_MODES=[['versus','🏁 سباق تنافسي'],['coop','🤝 سباق تعاوني'],['duel','💥 مبارزة مدافع'],['raid','⚔️ يغير على قريتي']];
+const FRIEND_MODES=[['versus','🏁 سباق تنافسي'],['coop','🤝 سباق تعاوني'],['duel','💥 مبارزة مدافع'],['raid','⚔️ يغير على قريتي'],['hosting','🏠 يزورني (أنا المضيف)'],['visit','🚪 أزوره (أنا الضيف)']];
 const FR={
   list:[],err:'',loaded:false,busy:false,msg:'',pending:[],started:false,
   usable(){return CLOUD.on()&&CLOUD.ready&&!!CLOUD.uid},
@@ -34,14 +34,28 @@ const FR={
   /* ندعو: ننشئ غرفة PeerJS ثم نرسل رقمها لصديقك. هو يستلمها خلال ثوانٍ وتظهر له نافذة قبول */
   invite(fid,mode){
     if(!FRIEND_MODES.some(m=>m[0]===mode))mode='versus';
-    Net.host(mode,code=>this.rpc('invite_send',{p_fid:fid,p_room:code,p_mode:mode}).then(r=>{
+    Net.majRole=mode==='visit'?'guest':'host';
+    Net.host(mode==='visit'||mode==='hosting'?'majlis':mode,code=>this.rpc('invite_send',{p_fid:fid,p_room:code,p_mode:mode}).then(r=>{
       toast(r==='ok'?'📨 أُرسلت الدعوة. انتظره في الغرفة':r==='rate'?'دعوات كثيرة، انتظر قليلاً':'تعذر إرسال الدعوة');
     }).catch(e=>toast(cloudErr(e))));
   },
   /* نشر نسخة من قريتك ليهاجمها لاعبون آخرون (فقط عند تفعيل CONFIG.LIVE_SEARCH) */
   async publish(){
-    if(!CONFIG.LIVE_SEARCH||!this.usable()||!S.tut.done)return;
-    try{await this.rpc('raid_publish',{p_name:S.name,p_cc:S.cc,p_th:hallLv(),p_items:S.items.filter(i=>i.lv>=1&&IT[i.t]).map(i=>({t:i.t,x:i.x,y:i.y,lv:i.lv}))})}catch(e){}
+    if(!this.usable()||!S.tut.done)return;
+    try{await this.rpc('raid_publish',{p_name:S.name,p_cc:S.cc,p_th:hallLv(),p_score:S.score,p_pid:pubId(S.id),p_items:S.items.filter(i=>i.lv>=1&&IT[i.t]).map(i=>({t:i.t,x:i.x,y:i.y,lv:i.lv}))})}catch(e){}
+  },
+  board:{rows:null,at:0,busy:false},
+  async loadBoard(){
+    if(!this.usable()||this.board.busy||Date.now()-this.board.at<45000)return;
+    this.board.busy=true;
+    try{const r=await this.rpc('board_top');if(Array.isArray(r))this.board.rows=r.slice(0,50)}catch(e){}
+    this.board.busy=false;this.board.at=Date.now();
+    if(typeof moreTab!=='undefined'&&moreTab==='board'&&tab==='more'&&!$('modal').classList.contains('on')){const v=$('view'),st=v.scrollTop;showMain('more');$('view').scrollTop=st}
+  },
+  async viewVillage(k){
+    if(!/^[0-9a-f]{12}$/.test(String(k)))return;
+    toast('جارٍ تحميل القرية…');
+    try{const r=await this.rpc('village_view',{p_k:k}),tg=snapTarget(r);if(!tg){toast('تعذر عرض القرية');return}scout={target:tg,lens:false};showScout()}catch(e){toast(cloudErr(e))}
   },
   async beat(){try{await this.rpc('heartbeat')}catch(e){}},
   async poll(){
@@ -54,7 +68,8 @@ const FR={
     if(!this.pending.length||(typeof race!=='undefined'&&race)||arena||$('modal').classList.contains('on'))return;
     const i=this.pending.shift();
     Sfx.play('gem');
-    modal(`<h2>📨 دعوة للعب</h2><p><b>${esc(String(i.name||'صديق').slice(0,16))}</b> يدعوك إلى ${MODE_NAMES[i.mode]}</p>`,
+    const who=esc(String(i.name||'صديق').slice(0,16)),line=i.mode==='visit'?`يريد زيارتك — أنت <b>المضيف</b> 🏠`:i.mode==='hosting'?`يدعوك لزيارته — أنت <b>الضيف</b> 🙋`:`يدعوك إلى ${MODE_NAMES[i.mode]}`;
+    modal(`<h2>📨 دعوة</h2><p><b>${who}</b> ${line}</p>`,
       [['انضم','green',()=>{closeModal();Net.join(i.room)}],['لاحقاً','',closeModal]]);
   },
   start(){
@@ -72,7 +87,7 @@ const FR={
       const nm=`<b>${esc(String(f.name||'لاعب').slice(0,16))}</b> ${f.cc?flag(f.cc):''} <small class="ltr">${esc(f.pid||'')}</small>`;
       if(f.rel==='in')return`<div class="panel wide mis">${nm}<span>يريد إضافتك</span><button class="btn green" data-act="frok" data-f="${esc(f.fid)}">قبول</button><button class="btn red" data-act="frno" data-f="${esc(f.fid)}">رفض</button></div>`;
       if(f.rel==='out')return`<div class="panel wide mis">${nm}<span>⏳ بانتظار القبول</span><button class="btn" data-act="frdel" data-f="${esc(f.fid)}">إلغاء</button></div>`;
-      return`<div class="panel wide mis">${nm}<span>${dot} · 🏆${fmt(f.score||0)}</span><button class="btn blue" data-act="frinv" data-f="${esc(f.fid)}">🎮 ادعُه</button><button class="btn" data-act="frdel" data-f="${esc(f.fid)}">إزالة</button></div>`;
+      return`<div class="panel wide mis">${nm}<span>${dot} · 🏆${fmt(f.score||0)}</span><button class="btn gold" data-act="frinv2" data-f="${esc(f.fid)}" data-m="hosting">🏠 يزورني</button><button class="btn blue" data-act="frinv2" data-f="${esc(f.fid)}" data-m="visit">🚪 أزوره</button><button class="btn" data-act="frinv" data-f="${esc(f.fid)}">🎮 ادعُه</button><button class="btn" data-act="frdel" data-f="${esc(f.fid)}">إزالة</button></div>`;
     };
     const ins=this.list.filter(f=>f.rel==='in'),fr=this.list.filter(f=>f.rel==='friend'),out=this.list.filter(f=>f.rel==='out');
     return`<div class="panel wide card"><h2>🪪 هويتك للأصدقاء</h2>
@@ -94,6 +109,8 @@ const FR={
 const FRACT={
   fradd:()=>FR.add($('frId')&&$('frId').value),
   frok:d=>FR.respond(d.f,true),frno:d=>FR.respond(d.f,false),frdel:d=>modal('<h2>إزالة الصديق؟</h2><p class="sub">يمكنك إرسال طلب جديد لاحقاً.</p>',[['إزالة','red',()=>{closeModal();FR.remove(d.f)}],['إلغاء','',closeModal]]),
+  frinv2:d=>FR.invite(d.f,d.m),
+  boardv:d=>FR.viewVillage(d.k),
   frinv:d=>FR.invite(d.f,$('frMode')?$('frMode').value:'versus'),
   frrefresh:()=>{FR.loaded=false;FR.refresh()},
   frcopy:()=>{const t=pubId(S.id);navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>toast('تم النسخ'),()=>toast(t))||toast(t)},

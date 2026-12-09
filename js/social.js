@@ -26,10 +26,19 @@ const palById=id=>(S.pals||[]).find(p=>p.id===id);
 const palSprites=p=>heroSprites(p.look,p.lv);
 
 function showPals(){
+  if(typeof FR!=='undefined'&&CLOUD.on()&&FR.usable()){
+    const fr=FR.list.filter(f=>f.rel==='friend');
+    if(fr.length){
+      const rows=fr.map(f=>`<div class="panel" style="display:flex;gap:8px;align-items:center;margin:4px 0;width:100%"><div style="flex:1;text-align:right"><b>${esc(String(f.name||'صديق').slice(0,16))}</b> ${f.cc?flag(f.cc):''}<br><small>${f.online?'<span style="color:#4cd964">●</span> متصل':'○ غير متصل'} · 🏆${fmt(f.score||0)}</small></div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end"><button class="btn gold" data-act="frinv2" data-f="${esc(f.fid)}" data-m="hosting">🏠 يزورني</button><button class="btn blue" data-act="frinv2" data-f="${esc(f.fid)}" data-m="visit">🚪 أزوره</button><button class="btn red" data-act="frinv2" data-f="${esc(f.fid)}" data-m="coop">🤝 تعاون معه</button></div></div>`).join('');
+      modal(`<h2>👥 خوياك</h2><div style="width:100%;max-height:60vh;overflow:auto">${rows}</div><div class="sub">«يزورني»: أنت المضيف تقطّع وتصبّ. «أزوره»: أنت الضيف. المكافأة متساوية.</div>`,[['➕ أضف صديقاً','green',()=>{closeModal();moreTab='friends';showMain('more')}],['إغلاق','',closeModal]]);
+      return;
+    }
+  }
   ensurePals();save();
   const rows=S.pals.map(p=>`<div class="panel" style="display:flex;gap:8px;align-items:center;margin:4px 0;width:100%">${imgOf(palSprites(p)[0],3)}<div style="flex:1;text-align:right"><b>${esc(p.name)}</b> · مستوى ${p.lv}<br><small>❤️ صداقة ${p.bond}</small></div>
   <div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end"><button class="btn gold" data-act="phost" data-id="${p.id}">🏠 يزورني</button><button class="btn blue" data-act="pvisit" data-id="${p.id}">🚪 أزوره</button><button class="btn red" data-act="pcoop" data-id="${p.id}">⚔️ هجوم معه</button></div></div>`).join('');
-  modal(`<h2>👥 خوياك</h2><div style="width:100%;max-height:60vh;overflow:auto">${rows}</div><div class="sub">خوياك شخصيات محاكاة محفوظة في جهازك (لا يوجد خادم).</div>`,
+  modal(`<h2>👥 خوياك</h2><div style="width:100%;max-height:60vh;overflow:auto">${rows}</div><div class="sub">لا أصدقاء حقيقيين بعد — هذي شخصيات محاكاة. أضف أخاك بهويته من «المزيد ← أصدقاء» لتظهر هنا.</div>`,
     [...(S.pals.length<12?[['➕ خوي جديد','green',()=>{addPal();save();showPals()}]]:[]),['إغلاق','',closeModal]]);
 }
 
@@ -200,10 +209,10 @@ function drawPerson(x,img,cx,fy,flip,bob){
   x.fillStyle='#0004';x.fillRect(-w*.35,-2,w*.7,5);
   x.drawImage(img,-w/2,-h,w,h);x.restore();
 }
-function startMeal(pal,place){
+function startMeal(pal,place,online){
   if(meal)return;ensurePals();Sfx.init();
   meal={pal,place,phase:'menu',t:0,zoom:0,item:null,g:{fill:0,eaten:0,marks:0,cuts:[],guides:0,spill:0},m:{fill:1,eaten:0},hold:0,mood:0,net:0,served:0,floats:[],raf:0,last:performance.now(),lockMsg:0,fx:160,fy:100,fT:0};
-  $('meal').classList.add('on');mealMenu();mealBanner('اختر ما تقدّمه لضيفك');
+  meal.online=online||null;$('meal').classList.add('on');if(!online){mealMenu();mealBanner('اختر ما تقدّمه لضيفك')}
   const loop=now=>{if(!meal)return;const dt=Math.min(.05,(now-meal.last)/1000);meal.last=now;mealStep(dt);mealDraw();meal.raf=requestAnimationFrame(loop)};
   meal.raf=requestAnimationFrame(loop);
 }
@@ -265,11 +274,13 @@ function cutResolve(){
   }
 }
 function guestEatStart(){
-  const m=meal;m.phase='gEat';m.t=0;m.g.marks=0;m.zoom=0;mealBanner(`${m.pal.name} ${m.item.kind==='pour'?'يشرب':'يأكل'}…`,2.2);
+  const m=meal;if(m.online&&!m.online.go){MAJ.serve();return}
+  m.phase='gEat';m.t=0;m.g.marks=0;m.zoom=0;mealBanner(`${m.pal.name} ${m.item.kind==='pour'?'يشرب':'يأكل'}…`,2.2);
   mealBtns([['🔒 انتظر ضيفك يبدأ','',()=>{mealBanner('عيب! لا تأكل قبل ضيفك 🙊',1.6);Sfx.play('error')}]]);
 }
 function guestEatDone(){
-  const m=meal;m.phase='mine';m.g.eaten=1;
+  const m=meal;if(m.online&&m.online.role==='guest'){m.phase='gwait';m.g.eaten=1;mealGold(1,'+1 🪙');mealBanner('بالعافية! ينتظر المضيف يأكل بعدك…',2.4);mealBtns([['⏳ المضيف يأكل بعدك','',()=>{}]]);MAJ.send({t:'m_ate'});return}
+  m.phase='mine';m.g.eaten=1;
   if(m.good!==false)mealGold(1,'+1 🪙 الضيف مبسوط');
   m.mood++;mealBanner('تفضّل، دورك الحين 😋',2);
   mealBtns([[m.item.kind==='pour'?'🥤 اشرب':'🍴 كُل','green',mineEat]]);
@@ -277,10 +288,11 @@ function guestEatDone(){
 function mineEat(){const m=meal;if(m.phase!=='mine')return;m.phase='mEat';m.t=0}
 function mealEnd(){
   const m=meal;if(!m)return;cancelAnimationFrame(m.raf);
+  if(m.online&&!m.online.remote)Net.send({t:'m_end'});
   const p=m.pal;p.bond+=m.served;save();$('meal').classList.remove('on');
   if(arena&&arena.type==='visit')arena.served+=m.served;
   if(village&&village.guest)village.guest.served+=m.served;
-  toast(m.served?`🍽 قدّمت ${m.served} · صافي الذهب ${m.net>=0?'+':''}${m.net}`:'انتهت الضيافة');meal=null;
+  toast(m.served?`🍽 قدّمت ${m.served} · صافي الذهب ${m.net>=0?'+':''}${m.net}`:'انتهت الضيافة');meal=null;if(m.online)setTimeout(()=>Net.close(),400);
 }
 function mealStep(dt){
   const m=meal;m.t+=dt;if(m.bt>0){m.bt-=dt;if(m.bt<=0)$('mBanner').textContent=''}
@@ -302,7 +314,7 @@ function mealStep(dt){
     if(m.t>=2.2)guestEatDone();
   }else if(m.phase==='mEat'){
     m.m.eaten=Math.min(1,m.t/1.6);if(Math.random()<dt*5)Sfx.tone(200+Math.random()*60,.05,'square',.03);
-    if(m.t>=1.6){m.m.eaten=1;mealGold(1,'+1 🪙');m.served++;Sfx.play('coin');mealMenu();mealBanner('بالعافية! اختر شيئاً آخر أو أنهِ الضيافة',2.4)}
+    if(m.t>=1.6){m.m.eaten=1;mealGold(1,'+1 🪙');m.served++;Sfx.play('coin');if(m.online){MAJ.send({t:'m_hdone'});MAJ.menu()}else mealMenu();mealBanner('بالعافية! اختر شيئاً آخر أو أنهِ الضيافة',2.4)}
   }
 }
 function mealDraw(){
@@ -324,8 +336,9 @@ function mealDraw(){
   mR(x,0,70,150,180,26,'#3a2010');mR(x,0,66,140,188,12,'#222');mR(x,0,68,141,184,9,home?'#c9a227':'#9a7a52');mR(x,0,68,141,184,2,'#fff5');
   // الأشخاص
   const bob=Math.sin(m.t*8)*(m.phase==='gEat'?2:0),bob2=Math.sin(m.t*8)*(m.phase==='mEat'?2:0);
-  drawPerson(x,heroSprites(S.look,S.heroLv)[0],42,176+bob2,false,0);
-  drawPerson(x,palSprites(m.pal)[0],278,176,true,bob);
+  const mineI=heroSprites(S.look,S.heroLv)[0],theirI=palSprites(m.pal)[0],swp=m.online&&m.online.role==='guest';
+  drawPerson(x,swp?theirI:mineI,42,176+bob2,false,0);
+  drawPerson(x,swp?mineI:theirI,278,176,true,bob);
   mR(x,0,130,158,0,0,'#000');
   // الأطباق
   if(m.item){

@@ -17,7 +17,7 @@ create table if not exists invites(
   from_user uuid not null references auth.users on delete cascade,
   to_user uuid not null references auth.users on delete cascade,
   room text not null check (room ~ '^[0-9]{5}$'),
-  mode text not null check (mode in ('versus','coop','duel','raid')),
+  mode text not null,
   created_at timestamptz default now()
 );
 create index if not exists invites_to_idx on invites(to_user, created_at);
@@ -93,7 +93,7 @@ language plpgsql security definer set search_path=public as $$
 declare me uuid:=auth.uid();
 begin
   if me is null then raise exception 'auth'; end if;
-  if p_room !~ '^[0-9]{5}$' or p_mode not in ('versus','coop','duel','raid') then return 'bad'; end if;
+  if p_room !~ '^[0-9]{5}$' or p_mode not in ('versus','coop','duel','raid','visit','hosting') then return 'bad'; end if;
   if not exists(select 1 from friend_links where status='accepted' and ((a=me and b=p_fid) or (a=p_fid and b=me))) then return 'not_friend'; end if;
   if (select count(*) from invites where from_user=me and created_at>now()-interval '1 minute')>=6 then return 'rate'; end if;
   delete from invites where from_user=me and to_user=p_fid;
@@ -148,3 +148,7 @@ revoke all on function friend_respond(uuid,boolean) from public, anon;        gr
 revoke all on function friend_remove(uuid) from public, anon;                grant execute on function friend_remove(uuid) to authenticated;
 revoke all on function invite_send(uuid,text,text) from public, anon;         grant execute on function invite_send(uuid,text,text) to authenticated;
 revoke all on function invite_poll() from public, anon;                      grant execute on function invite_poll() to authenticated;
+
+-- قيد أنواع الدعوة (يشمل الزيارة والاستضافة). آمن للتكرار
+alter table invites drop constraint if exists invites_mode_check;
+alter table invites add constraint invites_mode_check check (mode in ('versus','coop','duel','raid','visit','hosting'));

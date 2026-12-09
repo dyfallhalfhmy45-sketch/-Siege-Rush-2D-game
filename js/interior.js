@@ -101,7 +101,7 @@ function drawFurn(x,f,px,py,t,live){
     case'weights':R(2,8,W-4,2,'#555');R(0,5,4,8,'#222');R(W-4,5,4,8,'#222');break;
     case'ammo':R(2,6,12,8,'#4a5a3a');R(5,3,3,3,'#222');R(9,3,3,3,'#222');break;
     case'telescope':R(2,6,12,3,'#9aa3b5');R(7,9,2,6,'#555');R(1,5,3,5,'#7a80a0');break;
-    default:R(0,0,W,H,'#aaa');
+    default:if(typeof EQP==='undefined'||!EQP.draw(x,f,px,py,t,live,W,H))R(0,0,W,H,'#aaa');
   }
 }
 
@@ -140,18 +140,18 @@ function furnFree(x,y,w,h,ign){
 function roomSpot(w,h){for(let y=2;y<=room.H-1-h;y++)for(let x=1;x<=room.W-1-w;x++)if(furnFree(x,y,w,h)&&!(x<=room.W/2&&x+w>room.W/2-1&&y+h>=room.H-2))return[x,y];return null}
 function openFurnShop(){
   const r=room;
-  modal(`<h2>🛋️ أثاث ${r.theme.name}</h2><p class="sub">راحة الغرف تمنحك مكافأة ${comfortBonus()}% على الغنائم</p><div class="build-grid">${furnIds(r.kind).map(k=>{const d=FURN[k];return`<button class="btn build-row" data-act="buyfurn" data-k="${k}"><span style="font-size:1.8rem">${d[1]}</span><span><b>${d[0]}</b><br><small>${costHtml({gold:d[4],gems:d[5]})} · راحة ${d[6]}</small></span></button>`}).join('')}</div>`,[['إغلاق','',closeModal]]);
+  modal(`<h2>🛋️ أثاث ${r.theme.name}</h2><p class="sub">راحة الغرف تمنحك مكافأة ${comfortBonus()}% على الغنائم${r.kind==='army'?'<br>💪 '+EQP.summary():''}</p><div class="build-grid">${furnIds(r.kind).map(k=>{const d=FURN[k];return`<button class="btn build-row" data-act="buyfurn" data-k="${k}"><span style="font-size:1.8rem">${d[1]}</span><span><b>${d[0]}</b><br><small>${costHtml({gold:d[4],gems:d[5]})} · راحة ${d[6]}${typeof EQ!=='undefined'&&EQ[k]?'<br>💪 '+EQP.txt(k):''}</small></span></button>`}).join('')}</div>`,[['إغلاق','',closeModal]]);
 }
 function buyFurn(k){
   const d=FURN[k],r=room;if(r.list.length>=26){toast('الغرفة ممتلئة');return}
   const sp=roomSpot(d[2],d[3]);if(!sp){toast('لا توجد مساحة');return}
   if(!spend({gold:d[4],gems:d[5]}))return;
   const f={f:k,x:sp[0],y:sp[1]};if(k==='tv'||k==='bigtv')f.ch=1;
-  r.list.push(f);r.sel=f;r.edit=true;rebuildRoom();save();Sfx.play('place');closeModal();syncRoomUi();topBar();
+  r.list.push(f);r.sel=f;r.edit=true;rebuildRoom();save();Sfx.play('place');closeModal();syncRoomUi();topBar();if(typeof TR!=='undefined')TR.onFurn();
 }
 function sellFurn(f){
   const d=FURN[f.f];S.gold+=Math.round(d[4]*.5);S.gems+=Math.floor(d[5]*.3);
-  room.list.splice(room.list.indexOf(f),1);room.sel=null;rebuildRoom();save();Sfx.play('brk');topBar();syncRoomUi();
+  room.list.splice(room.list.indexOf(f),1);room.sel=null;rebuildRoom();save();Sfx.play('brk');topBar();syncRoomUi();if(typeof TR!=='undefined')TR.onFurn();
 }
 function syncRoomUi(){
   const r=room;if(!r)return;
