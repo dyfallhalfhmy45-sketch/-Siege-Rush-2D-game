@@ -1,6 +1,6 @@
 'use strict';
 /* الاتصال المباشر بين لاعبين عبر PeerJS / WebRTC */
-const MODE_NAMES={versus:'سباق تنافسي',coop:'سباق تعاوني',duel:'مبارزة مدافع',raid:'غارة على قريتي',majlis:'ضيافة ومجلس',visit:'زيارة (أنت المضيف)',hosting:'استضافة (أنت الضيف)'};
+const MODE_NAMES={versus:'سباق تنافسي',coop:'سباق تعاوني',duel:'مبارزة مدافع',raid:'غارة على قريتي',majlis:'ضيافة ومجلس',tour:'جولة في القرية',tourhost:'جولة في قريتي',tourgo:'جولة في قريته',visit:'زيارة (أنت المضيف)',hosting:'استضافة (أنت الضيف)'};
 /* =============== الاتصال المباشر (PeerJS / WebRTC) =============== */
 const Net={
   peer:null,conn:null,info:null,gen:0,timer:null,
@@ -50,6 +50,7 @@ const Net={
     c.on('data',m=>{if(gen===this.gen&&m&&typeof m==='object')this.onData(m,isHost)});
     c.on('close',()=>{
       if(gen!==this.gen)return;
+      if(typeof TOUR!=='undefined'&&TOUR.a){toast('غادر صديقك الجولة');TOUR.end(false);return}
       if(meal&&meal.online){meal.online.remote=1;mealEnd();modal('<h2>غادر صديقك المجلس</h2>',[['حسناً','green',closeModal]]);return}
       const live=(race&&race.online&&!race.over)||(arena&&arena.online&&!arena.over);
       if(live){if(race)race.over=true;if(arena)arena.over=true;modal('<h2>انقطع الاتصال</h2><p>لن تُحتسب نتيجة هذه الجولة.</p>',[['العودة','green',()=>{closeModal();showMain('city')}]])}
@@ -60,6 +61,7 @@ const Net={
   remember(p){S.friends=[{name:p.name,cc:p.cc,id:p.id,score:p.score},...S.friends.filter(f=>f.id!==p.id)].slice(0,20);save()},
   begin(seed,mode,slot,extra,role){
     clearTimeout(this.timer);this.remember(this.info);
+    if(mode==='tour'){TOUR.start(slot,role==='guest'?'guest':'host');return}
     if(mode==='majlis'){MAJ.start(slot,role==='guest'?'guest':'host');return}
     if(mode==='duel'){startDuel({seed,slot,online:true,peerName:this.info.name});return}
     if(mode==='raid'){
@@ -88,6 +90,7 @@ const Net={
       addAttack({name:this.info.name,cc:this.info.cc,loot:Math.min(loot,S.gold),stars,bot:false,seed:rand32(),th:hallLv()});
       closeModal();Sfx.play(stars?'lose':'win');showMain('city');showLog();return;
     }
+    if(typeof m.t==='string'&&m.t.startsWith('tr_')){TOUR.recv(m);return}
     if(typeof m.t==='string'&&m.t.startsWith('m_')){if(meal&&meal.online)MAJ.recv(m);return}
     if(arena&&arena.online&&arena.type==='duel'){
       if(m.t==='dshot'&&!arena.over)duelShoot(arena,1-arena.me,num(m.a,5,88,45),num(m.p,60,280,150));

@@ -5,6 +5,7 @@ const MAJ={
   send(m){Net.send(m)},
   role(){return meal&&meal.online?meal.online.role:null},
   start(slot,role){
+    closeModal();
     const p=Net.info||{},pal={name:p.name||'صديق',look:cleanLook(p.look),lv:clamp(Math.floor(num(p.lv,1,99,1)),1,99),seed:7,bond:0,id:'net'};
     startMeal(pal,'visit',{role,started:false,remote:0});
     MAJ.rules();MAJ.menu();

@@ -149,3 +149,8 @@ footer{font-size:1rem;color:var(--dim);text-align:center}
 .chlog{max-height:34vh;min-height:90px;overflow:auto;background:#0006;border:2px solid #000;padding:6px;text-align:right;width:100%;margin:6px 0}
 .chlog p{margin:4px 0;line-height:1.7;overflow-wrap:break-word}.chyou{color:#7cf0ff}.chbot{color:#ffe08a}
 .trcard.sel{outline:3px solid var(--gold,#ffcc29)}.trpic{min-height:96px;display:flex;align-items:flex-end;justify-content:center}.trfx{color:#7cf0ff}
+
+#tourBar{position:absolute;left:0;right:0;bottom:150px;z-index:6;display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;padding:4px 8px;background:#000a}
+#tourBar .tn{color:#ffcc29;font-weight:700;font-size:.85rem}
+#tourBar .btn{min-width:40px;padding:4px 8px}
+#scrMain.touring .overlay.bl2,#scrMain.touring #vInfo,#scrMain.touring #vOrd{display:none!important}

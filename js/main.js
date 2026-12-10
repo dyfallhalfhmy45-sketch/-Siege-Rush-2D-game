@@ -20,7 +20,7 @@ function render(){
 function showStart(){stopAll();$('scrStart').classList.add('on');$('scrMain').classList.remove('on')}
 function showMain(t){tab=t||tab;stopAll();$('scrStart').classList.remove('on');$('scrMain').classList.add('on');render()}
 const ACTIONS={
-  ...VACT,...TUTACT,...ROOMACT,...SOCACT,...FRACT,...TRACT,
+  ...VACT,...TUTACT,...ROOMACT,...SOCACT,...FRACT,...TOURACT,...TRACT,
   import:importModal,savecode:saveCode,copyid:copyId,export:exportSave,
   mute:()=>{S.mute=!S.mute;save();topBar()},
   buy:d=>buy(d.k),skin:d=>chooseSkin(d.k),shoptab:d=>{shopTab=d.k;render()},moretab:d=>{moreTab=d.k;render()},

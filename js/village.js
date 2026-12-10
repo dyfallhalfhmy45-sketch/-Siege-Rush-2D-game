@@ -30,7 +30,7 @@ function findSpot(w,h){
 
 /* ---------- بناء العالم ---------- */
 function rebuildVillage(){
-  const v=village;if(!v)return;
+  const v=village;if(!v||v.tour)return;
   const old=v.world?v.world.ents:[];
   v.bw=buildWorld(S.items,{home:true,friendly:0,owner:true,wallLv:wallLvMax()});
   v.world=v.bw.world;
@@ -285,6 +285,7 @@ function villagePointer(){
     }
     const p=v.pan;if(!p||p.id!==e.pointerId)return;v.pan=null;
     if(p.moved>8)return;
+    if(v.tour){const t=hitTile(e);if(!cellAt(v.world,t.x,t.y)){v.path={x:t.x,y:t.y};v.flow=flowField(v.world,[[t.x,t.y]])}return}
     const t=hitTile(e),it=itemAt(t.ix,t.iy);
     if(it){
       Sfx.play('click');
@@ -298,7 +299,7 @@ function villagePointer(){
   c.addEventListener('wheel',e=>{const v=village;if(!v||v.fp)return;e.preventDefault();v.zoom=clamp(v.zoom*(e.deltaY<0?1.15:.87),1,4)},{passive:false});
 }
 function fpInteract(){
-  const v=village;if(!v)return;
+  const v=village;if(!v||v.tour)return;
   for(let d=.4;d<3;d+=.2){
     const b=blockAt(v.world,v.hero.x+Math.cos(v.hero.ang)*d,v.hero.y+Math.sin(v.hero.ang)*d);
     if(b&&b.item){Sfx.play('click');if(IT[b.item.t].res&&mineReady(b.item)>0)collectItem(b.item);showInfo(b.item);return}

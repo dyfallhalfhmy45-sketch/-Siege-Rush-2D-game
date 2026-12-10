@@ -1,7 +1,7 @@
 'use strict';
 /* أصدقاء حقيقيون عبر Supabase: إضافة بالهوية العامة (ID-1234-KSA) وقبول وحالة اتصال ودعوات للعب.
    اللعب نفسه يبقى مباشراً بين الجهازين عبر Net (PeerJS)، والخادم يحمل الصداقات والدعوات فقط. */
-const FRIEND_MODES=[['versus','🏁 سباق تنافسي'],['coop','🤝 سباق تعاوني'],['duel','💥 مبارزة مدافع'],['raid','⚔️ يغير على قريتي'],['hosting','🏠 يزورني (أنا المضيف)'],['visit','🚪 أزوره (أنا الضيف)']];
+const FRIEND_MODES=[['versus','🏁 سباق تنافسي'],['coop','🤝 سباق تعاوني'],['duel','💥 مبارزة مدافع'],['raid','⚔️ يغير على قريتي'],['hosting','🏠 يزورني (أنا المضيف)'],['visit','🚪 أزوره (أنا الضيف)'],['tourhost','🏡 يتجول في قريتي'],['tourgo','🚶 أتجول في قريته']];
 const FR={
   list:[],err:'',loaded:false,busy:false,msg:'',pending:[],started:false,
   usable(){return CLOUD.on()&&CLOUD.ready&&!!CLOUD.uid},
@@ -34,15 +34,15 @@ const FR={
   /* ندعو: ننشئ غرفة PeerJS ثم نرسل رقمها لصديقك. هو يستلمها خلال ثوانٍ وتظهر له نافذة قبول */
   invite(fid,mode){
     if(!FRIEND_MODES.some(m=>m[0]===mode))mode='versus';
-    Net.majRole=mode==='visit'?'guest':'host';
-    Net.host(mode==='visit'||mode==='hosting'?'majlis':mode,code=>this.rpc('invite_send',{p_fid:fid,p_room:code,p_mode:mode}).then(r=>{
+    Net.majRole=mode==='visit'||mode==='tourgo'?'guest':'host';
+    Net.host(mode==='visit'||mode==='hosting'?'majlis':mode==='tourhost'||mode==='tourgo'?'tour':mode,code=>this.rpc('invite_send',{p_fid:fid,p_room:code,p_mode:mode}).then(r=>{
       toast(r==='ok'?'📨 أُرسلت الدعوة. انتظره في الغرفة':r==='rate'?'دعوات كثيرة، انتظر قليلاً':'تعذر إرسال الدعوة');
     }).catch(e=>toast(cloudErr(e))));
   },
   /* نشر نسخة من قريتك ليهاجمها لاعبون آخرون (فقط عند تفعيل CONFIG.LIVE_SEARCH) */
   async publish(){
     if(!this.usable()||!S.tut.done)return;
-    try{await this.rpc('raid_publish',{p_name:S.name,p_cc:S.cc,p_th:hallLv(),p_score:S.score,p_pid:pubId(S.id),p_items:S.items.filter(i=>i.lv>=1&&IT[i.t]).map(i=>({t:i.t,x:i.x,y:i.y,lv:i.lv}))})}catch(e){}
+    try{await this.rpc('raid_publish',{p_name:S.name,p_cc:S.cc,p_th:hallLv(),p_score:S.score,p_pid:pubId(S.id),p_items:S.items.filter(i=>i.lv>=1&&IT[i.t]).map(i=>({t:i.t,x:i.x,y:i.y,lv:i.lv})),p_extra:{hl:S.heroLv,look:S.look,wl:wallLvMax(),army:Object.fromEntries(TROOP_IDS.filter(t=>S.army[t]>0).map(t=>[t,S.army[t]])),trl:S.tr&&S.tr.act||null}})}catch(e){}
   },
   board:{rows:null,at:0,busy:false},
   async loadBoard(){
@@ -55,7 +55,21 @@ const FR={
   async viewVillage(k){
     if(!/^[0-9a-f]{12}$/.test(String(k)))return;
     toast('جارٍ تحميل القرية…');
-    try{const r=await this.rpc('village_view',{p_k:k}),tg=snapTarget(r);if(!tg){toast('تعذر عرض القرية');return}scout={target:tg,lens:false};showScout()}catch(e){toast(cloudErr(e))}
+    try{const r=await this.rpc('village_view',{p_k:k}),tg=snapTarget(r);if(!tg){toast('تعذر عرض القرية');return}this.profile(r,tg)}catch(e){toast(cloudErr(e))}
+  },
+  /* ملف اللاعب على طريقة كلاش: الشخصية، مستوى القرية، الجيش */
+  profile(r,tg){
+    const x=r.extra&&typeof r.extra==='object'?r.extra:{},hl=clamp(Math.floor(num(x.hl,1,99,1)),1,99),look=cleanLook(x.look);
+    const army=Object.entries(x.army&&typeof x.army==='object'?x.army:{}).filter(([t])=>TROOPS[t]).map(([t,n])=>[t,Math.floor(num(n,0,999,0))]).filter(a=>a[1]>0);
+    const tot=army.reduce((a,b)=>a+b[1],0),tr=TRAINER_MAP[x.trl];
+    modal(`<h2>${flag(tg.cc)} ${esc(tg.name)}</h2>
+      <canvas id="pfCv" width="64" height="80" style="width:96px;height:120px;image-rendering:pixelated;background:#0003;border:3px solid #000"></canvas>
+      <p><b>الشخصية الرئيسية</b> · مستوى ${hl}${tr?` · 👨‍🏫 ${esc(tr.n)}`:''}</p>
+      <p>🏰 مستوى القرية (القصر): <b>${tg.th}</b> · 🏆 ${fmt(Math.floor(num(r.score,0,1e7,0)))}${x.wl?` · 🧱 سور ${clamp(Math.floor(num(x.wl,1,MAXLV,1)),1,MAXLV)}`:''}</p>
+      <p>⚔️ الجيش (${tot} جندي):</p>
+      <p class="sub">${army.length?army.map(([t,n])=>`${n}× ${esc(TROOPS[t].n)}`).join('، '):'لم ينشر جيشه بعد'}</p>`,
+      [['🏘️ شاهد القرية','blue',()=>{closeModal();scout={target:tg,lens:false};showScout()}],['إغلاق','',closeModal]]);
+    const c=$('pfCv');if(c){const g=c.getContext('2d');g.imageSmoothingEnabled=false;try{const im=heroSprites(look,hl)[0];g.drawImage(im,0,0,64,80)}catch(e){}}
   },
   async beat(){try{await this.rpc('heartbeat')}catch(e){}},
   async poll(){
@@ -68,7 +82,7 @@ const FR={
     if(!this.pending.length||(typeof race!=='undefined'&&race)||arena||$('modal').classList.contains('on'))return;
     const i=this.pending.shift();
     Sfx.play('gem');
-    const who=esc(String(i.name||'صديق').slice(0,16)),line=i.mode==='visit'?`يريد زيارتك — أنت <b>المضيف</b> 🏠`:i.mode==='hosting'?`يدعوك لزيارته — أنت <b>الضيف</b> 🙋`:`يدعوك إلى ${MODE_NAMES[i.mode]}`;
+    const who=esc(String(i.name||'صديق').slice(0,16)),line=i.mode==='visit'?`يريد زيارتك — أنت <b>المضيف</b> 🏠`:i.mode==='hosting'?`يدعوك لزيارته — أنت <b>الضيف</b> 🙋`:i.mode==='tourhost'?`يريد التجول في قريتك 🏡 — أنت <b>المضيف</b>`:i.mode==='tourgo'?`يدعوك لتتجول في قريته 🚶 — أنت <b>الزائر</b>`:`يدعوك إلى ${MODE_NAMES[i.mode]}`;
     modal(`<h2>📨 دعوة</h2><p><b>${who}</b> ${line}</p>`,
       [['انضم','green',()=>{closeModal();Net.join(i.room)}],['لاحقاً','',closeModal]]);
   },

@@ -93,7 +93,7 @@ language plpgsql security definer set search_path=public as $$
 declare me uuid:=auth.uid();
 begin
   if me is null then raise exception 'auth'; end if;
-  if p_room !~ '^[0-9]{5}$' or p_mode not in ('versus','coop','duel','raid','visit','hosting') then return 'bad'; end if;
+  if p_room !~ '^[0-9]{5}$' or p_mode not in ('versus','coop','duel','raid','visit','hosting','tourhost','tourgo') then return 'bad'; end if;
   if not exists(select 1 from friend_links where status='accepted' and ((a=me and b=p_fid) or (a=p_fid and b=me))) then return 'not_friend'; end if;
   if (select count(*) from invites where from_user=me and created_at>now()-interval '1 minute')>=6 then return 'rate'; end if;
   delete from invites where from_user=me and to_user=p_fid;
@@ -151,4 +151,4 @@ revoke all on function invite_poll() from public, anon;                      gra
 
 -- قيد أنواع الدعوة (يشمل الزيارة والاستضافة). آمن للتكرار
 alter table invites drop constraint if exists invites_mode_check;
-alter table invites add constraint invites_mode_check check (mode in ('versus','coop','duel','raid','visit','hosting'));
+alter table invites add constraint invites_mode_check check (mode in ('versus','coop','duel','raid','visit','hosting','tourhost','tourgo'));
